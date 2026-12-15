@@ -30,20 +30,28 @@ window.AUDIO = (() => {
   }
   if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
+  // Chrome a volte "perde" la voce: l'utterance va tenuta in memoria e il motore va tenuto sveglio.
+  const live = new Set(); let keepAlive = null;
   function speak(text, onEnd) {
     if (!('speechSynthesis' in window) || muted) { setTimeout(() => onEnd && onEnd(), Math.min(6000, 60 * text.length)); return; }
+    try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'it-IT'; if (voice) u.voice = voice;
     u.rate = 0.95; u.pitch = 0.8;
+    live.add(u);
     speakingCount++; duck(true);
-    let done = false;
-    const fin = () => { if (done) return; done = true; speakingCount = Math.max(0, speakingCount - 1); if (!speakingCount) duck(false); onEnd && onEnd(); };
+    let done = false, started = false;
+    const fin = () => { if (done) return; done = true; live.delete(u); clearTimeout(t1); clearTimeout(t2); speakingCount = Math.max(0, speakingCount - 1); if (!speakingCount) { duck(false); clearInterval(keepAlive); keepAlive = null; } onEnd && onEnd(); };
+    u.onstart = () => { started = true; };
     u.onend = fin; u.onerror = fin;
-    setTimeout(fin, 4000 + 90 * text.length); // sicurezza se il browser non chiama onend
+    // se la voce non parte entro 2 s, riprova una volta; in ogni caso non si blocca mai il gioco
+    const t1 = setTimeout(() => { if (!started && !done) { try { speechSynthesis.cancel(); speechSynthesis.resume(); speechSynthesis.speak(u); } catch (e) {} } }, 2000);
+    const t2 = setTimeout(fin, 6000 + 95 * text.length);
+    if (!keepAlive) keepAlive = setInterval(() => { try { if (speechSynthesis.speaking && !paused) { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) {} }, 9000);
     speechSynthesis.speak(u);
   }
-  function stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); speakingCount = 0; duck(false); }
-  function pauseSpeech(p) { paused = p; if (!('speechSynthesis' in window)) return; p ? speechSynthesis.pause() : speechSynthesis.resume(); }
+  function stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  function pauseSpeech(p) { paused = p; if (p && 'speechSynthesis' in window) speechSynthesis.cancel(); }
 
   // ---------- EFFETTI ----------
   function tone(freq, dur, type = 'sine', vol = 0.3, when = 0, glideTo = null) {

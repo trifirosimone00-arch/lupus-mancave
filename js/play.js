@@ -12,7 +12,7 @@ const ROLE = {
   contadino: { img: 'img/contadino.webp', name: 'CONTADINO', col: '#E0B455', bg: '#3A2A12', team: 'SQUADRA: VILLAGGIO', desc: 'Nessun potere: solo la tua voce e il tuo voto. Smaschera i lupi!' }
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
-let st = null, timerEnd = null, sel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
+let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
 
 if (!room) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
 
@@ -29,7 +29,7 @@ function onMsg(m) {
   if (m.t === 'late') { st = { phase: 'late' }; render(); return; }
   if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
   if (m.t === 'state') {
-    if (m.phase !== lastPhase) { sel = null; lastPhase = m.phase; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
     $('pauseP').classList.toggle('hidden', !m.paused);
     render();
@@ -89,8 +89,8 @@ function render() {
       <div class="chat" id="chat">${w.chat.map(c => `<div class="msg ${c.me ? 'me' : 'them'}">${c.me ? '' : `<b>${esc(c.from)}</b>`}${esc(c.text)}</div>`).join('') || '<p class="muted" style="text-align:center">Scrivete qui per mettervi d\'accordo.</p>'}</div>
       ${w.mates.length ? `<div class="send"><input id="msg" maxlength="200" placeholder="Scrivi al branco…" value="${esc(chatDraft)}"><button id="sendB" aria-label="Invia">›</button></div>` : ''}
       <div class="muted" style="font-weight:700;letter-spacing:1px">CHI ELIMINATE STANOTTE?</div>
-      <div class="grid3">${w.options.map(o => { const by = w.picks.filter(p => p.target === o.id).map(p => p.who); return `<button class="opt ${w.myPick === o.id ? 'sel' : ''}" data-wolf="${esc(o.id)}">${esc(o.name)}<small>${esc(by.length ? by.join(', ') + (w.myPick === o.id ? ' + tu' : '') : (w.myPick === o.id ? 'tu' : ''))}</small></button>`; }).join('')}</div>
-      <p class="muted" style="text-align:center">Toccate tutti lo stesso nome per scegliere.</p>`;
+      <div class="grid3">${w.options.map(o => { const by = w.picks.filter(p => p.target === o.id).map(p => p.who); const on = (wsel || w.myPick) === o.id; return `<button class="opt ${on ? 'sel' : ''}" data-wolf="${esc(o.id)}">${esc(o.name)}<small>${esc(by.length ? by.join(', ') + (w.myPick === o.id ? ' + tu' : '') : (w.myPick === o.id ? 'tu' : ''))}</small></button>`; }).join('')}</div>
+      ${wsel && wsel !== w.myPick ? `<button class="btn red" id="wolfOk">Conferma: ${esc((w.options.find(o => o.id === wsel) || {}).name)}</button>` : `<p class="muted" style="text-align:center;margin:0">${w.myPick ? 'Hai confermato ' + esc((w.options.find(o => o.id === w.myPick) || {}).name) + '. Dovete scegliere tutti lo stesso nome.' : 'Tocca un nome e poi conferma. Dovete scegliere tutti lo stesso.'}</p>`}`;
   }
   else if (s.seer) {
     const v = s.seer;
@@ -128,6 +128,7 @@ function render() {
   }
   else if (ph === 'd_porta') h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="center"><h2>${esc((s.ballot || []).join(' e '))} sono al ballottaggio</h2><p class="note">Stanno scegliendo se portarsi dietro qualcuno… magari proprio te.</p></div>`;
   else if (ph === 'd_faccia') { const inB = (s.ballot || []).includes(m.name); h = `${top(phaseTitle(s), 'FACCIA A FACCIA', '#D7262B', '#fff')}<div class="center"><h1>${inB ? 'Difenditi!' : 'Faccia a faccia'}</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">In ballottaggio: ${esc((s.ballot || []).join(', '))}.${inB ? '' : ' Fai le tue domande!'}</p></div>`; }
+  else if (s.svote) h = voteScreen(s, s.svote.options, s.svote.mine, 'svote', 'Spareggio: chi va al ballottaggio?', 'Pareggio per l\'ultimo posto. Si vota solo tra chi è a pari.' + (s.svote.inTie ? " Il tuo nome non c'è: non puoi votarti." : ''), 'SPAREGGIO', '#E2552B', '#fff');
   else if (s.bvote) h = voteScreen(s, s.bvote.options, s.bvote.mine, 'bvote', 'Chi deve uscire?', 'Si vota solo tra chi è in ballottaggio.' + (s.bvote.inBallot ? " Il tuo nome non c'è: non puoi votarti." : ''), 'BALLOTTAGGIO', '#D7262B', '#fff');
   else if (ph === 'd_ultima') {
     if (s.out && s.out.id === m.id) h = `${top(phaseTitle(s), 'ULTIMA PAROLA', '#D7262B', '#fff')}<div class="center"><h1>Il villaggio ti caccia</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">Hai qualche secondo per un'ultima frase. Puoi dire quello che vuoi… ma nessuno potrà verificarlo.</p></div><div class="bottom"><button class="btn big red" id="done">Ho finito</button></div>`;
@@ -152,7 +153,8 @@ function bind() {
   document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel; render(); });
   const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { flipped = !flipped; render(); };
   const seen = $('seen'); if (seen) seen.onclick = () => { send({ t: 'seen' }); flipped = false; };
-  document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => send({ t: 'wolfPick', target: b.dataset.wolf }));
+  document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => { wsel = b.dataset.wolf; render(); });
+  const wo = $('wolfOk'); if (wo) wo.onclick = () => { send({ t: 'wolfPick', target: wsel }); };
   const sb = $('sendB'), mi = $('msg');
   if (sb) { const go = () => { const t = mi.value.trim(); if (t) { send({ t: 'chat', text: t }); chatDraft = ''; mi.value = ''; } }; sb.onclick = go; mi.onkeydown = e => { if (e.key === 'Enter') go(); }; mi.oninput = () => chatDraft = mi.value; }
   const ch = $('chat'); if (ch) ch.scrollTop = ch.scrollHeight;

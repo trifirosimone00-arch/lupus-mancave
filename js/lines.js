@@ -83,6 +83,12 @@ window.LINES = {
     "Ballottaggio tra {a} e {b}. Guardate il telefono: potete trascinare con voi un'altra persona."
   ],
   ballottaggioUno: ["{a} è il più votato. Si va al ballottaggio! Puoi portarti dietro qualcuno, se vuoi."],
+  ballottaggioTanti: ["Al ballottaggio vanno {lista}. Potete portarvi dietro qualcuno, se volete."],
+  spareggio: [
+    "{sure}Per l'ultimo posto c'è un pareggio tra {lista}. Votino veloce, solo tra loro!",
+    "{sure}Pareggio tra {lista}. Votate sul telefono chi va al ballottaggio."
+  ],
+  spareggioPari: ["Ancora pari. Allora al ballottaggio ci andate tutti: {lista}."],
   portati: ["Ecco chi c'è al ballottaggio: {lista}."],
   faccia: [
     "Faccia a faccia! {lista}: difendetevi. Gli altri possono fare domande. Uno alla volta!",

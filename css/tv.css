@@ -9,10 +9,20 @@ html,body{margin:0;height:100%;background:#05070f;overflow:hidden;font-family:In
 .h-title{font-family:Cinzel,serif;font-weight:800;font-size:40px;letter-spacing:2px;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.8)}
 .h-badge{font-weight:700;font-size:15px;padding:6px 12px;border-radius:999px}
 .h-count{font-size:16px;font-weight:600;color:#F1EEE6;background:rgba(8,8,16,.6);padding:4px 10px;border-radius:999px}
-#owl{position:absolute;left:975px;top:8px;width:160px;height:200px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55));z-index:700;transform-origin:50% 90%;animation:bob 4s ease-in-out infinite}
+#owlWrap{position:absolute;left:975px;top:8px;width:160px;height:200px;z-index:700;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55))}
+#owlWrap img{position:absolute;left:0;top:0;width:160px;height:auto}
+/* il ramo sta fermo: e' la parte bassa dell'immagine */
+.owlBranch{clip-path:inset(71.4% 0 0 0)}
+/* il gufo si muove sopra il ramo, perno sulle zampe */
+#owl{position:absolute;inset:0;clip-path:inset(0 0 28.6% 0);transform-origin:50% 142px;animation:bob 4.5s ease-in-out infinite}
 #owl.talk{animation:talk .45s ease-in-out infinite}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px) rotate(-1deg)}}
-@keyframes talk{0%,100%{transform:scale(1)}50%{transform:scale(1.04,1.07)}}
+@keyframes bob{0%,100%{transform:rotate(0) scaleY(1)}25%{transform:rotate(-2deg) scaleY(1.01)}50%{transform:rotate(0) scaleY(1.025)}75%{transform:rotate(2deg) scaleY(1.01)}}
+@keyframes talk{0%,100%{transform:scale(1)}50%{transform:scale(1.03,1.06)}}
+/* palpebre: il gufo sbatte gli occhi */
+.lid{position:absolute;border-radius:50%;background:radial-gradient(ellipse at 50% 30%,#D98A3D 0%,#A85A22 70%,#6E3613 100%);transform:scaleY(0);transform-origin:50% 0;animation:blink 5s infinite}
+.lid.l{left:42.5px;top:31.5px;width:22px;height:27px}
+.lid.r{left:73.5px;top:37.5px;width:29px;height:28px}
+@keyframes blink{0%,90%,100%{transform:scaleY(0)}93%,95%{transform:scaleY(1)}}
 #houses,#badges,#chars,#center{position:absolute;inset:0;pointer-events:none}
 .house{position:absolute;transition:opacity .6s}
 .house img.h{position:absolute;left:0;top:0;object-fit:contain}

@@ -74,6 +74,7 @@ function act(pid, m) {
     case 'vote': if (S.phase === 'd_voto' && p.alive && validTarget(m.target, x => x.id !== pid)) { dd.votes[pid] = m.target; changed(); wake(); } break;
     case 'bring': if (S.phase === 'd_porta' && dd.top.includes(pid) && !(pid in dd.bring)) {
       if (m.target === null || validTarget(m.target, x => !dd.top.includes(x.id))) { dd.bring[pid] = m.target; changed(); wake(); } } break;
+    case 'svote': if (S.phase === 'd_spareggio' && p.alive && dd.tied.includes(m.target) && m.target !== pid) { dd.svotes[pid] = m.target; changed(); wake(); } break;
     case 'bvote': if (S.phase === 'd_ballvoto' && p.alive && dd.ballot.includes(m.target) && m.target !== pid) { dd.bvotes[pid] = m.target; changed(); wake(); } break;
   }
 }
@@ -105,15 +106,31 @@ function waitFor(sec, cond, opt = {}) {
     }, 200);
   });
 }
-function say(key, vars = {}) {
+let pauseCount = 0;
+const unpaused = () => new Promise(res => { const iv = setInterval(() => { if (!paused) { clearInterval(iv); res(); } }, 150); });
+async function say(key, vars = {}) {
   const fid = FLOW;
   let line = rnd(LINES[key] || [key]);
   for (const k in vars) line = line.split('{' + k + '}').join(vars[k]);
-  S.owl = line; changed(); $('owl').classList.add('talk');
-  return new Promise(res => AUDIO.speak(line, () => { $('owl').classList.remove('talk'); res(FLOW === fid); }));
+  return sayLine(line, fid);
 }
+async function sayLine(line, fid = FLOW) {
+  S.owl = line; changed(); skipFlag = false;
+  for (let tries = 0; tries < 3; tries++) {
+    await unpaused(); if (FLOW !== fid) return false;
+    const pc = pauseCount;
+    $('owl').classList.add('talk');
+    await new Promise(res => AUDIO.speak(line, res));
+    $('owl').classList.remove('talk');
+    if (FLOW !== fid) return false;
+    if (pc === pauseCount || skipped()) break; // nessuna pausa nel mezzo: frase finita
+  }
+  await unpaused();
+  return FLOW === fid;
+}
+let skipFlag = false; const skipped = () => { const v = skipFlag; skipFlag = false; return v; };
 const live = fid => fid === FLOW;
-function goto(phase) { FLOW++; S.phase = phase; S.timer = null; S.countdown = 0; skipReq = false; changed(); const fid = FLOW; setTimeout(() => PH[phase] && PH[phase](fid), 50); }
+function goto(phase) { FLOW++; S.phase = phase; S.timer = null; S.countdown = 0; skipReq = false; changed(); const fid = FLOW; setTimeout(async () => { await unpaused(); if (fid === FLOW && PH[phase]) PH[phase](fid); }, 50); }
 
 // ---------------- FASI ----------------
 const PH = {};
@@ -238,11 +255,45 @@ PH.d_lettura = async fid => {
   }
   const c = dd.shown, ids = Object.keys(c);
   if (!ids.length) { await say('nessunVoto'); if (live(fid)) goto('n_inizio'); return; }
-  const sorted = shuffle(ids).sort((a, b) => c[b] - c[a]);
-  dd.top = sorted.slice(0, 2); changed(); AUDIO.sfx('gong');
-  if (dd.top.length === 2) await say('ballottaggio', { a: name(dd.top[0]), b: name(dd.top[1]) });
-  else await say('ballottaggioUno', { a: name(dd.top[0]) });
+  const pick = splitTop(c, ids, 2);
+  if (pick.tied.length) { dd.sure = pick.sure; dd.tied = pick.tied; dd.need = pick.need; dd.svotes = {}; dd.sshown = {}; changed(); if (live(fid)) goto('d_spareggio'); return; }
+  dd.top = pick.sure; changed();
+  if (live(fid)) announceTop(fid);
+};
+// chi va sicuro al ballottaggio e chi è a pari per gli ultimi posti
+function splitTop(c, ids, slots) {
+  const sorted = ids.slice().sort((a, b) => c[b] - c[a]);
+  if (sorted.length <= slots) return { sure: sorted, tied: [], need: 0 };
+  const cut = c[sorted[slots - 1]];
+  const sure = sorted.filter(id => c[id] > cut), tied = sorted.filter(id => c[id] === cut);
+  if (sure.length + tied.length <= slots) return { sure: sure.concat(tied), tied: [], need: 0 };
+  return { sure, tied, need: slots - sure.length };
+}
+async function announceTop(fid) {
+  const dd = S.dd; AUDIO.sfx('gong');
+  if (dd.top.length === 1) await say('ballottaggioUno', { a: name(dd.top[0]) });
+  else if (dd.top.length === 2) await say('ballottaggio', { a: name(dd.top[0]), b: name(dd.top[1]) });
+  else await say('ballottaggioTanti', { lista: listNames(dd.top) });
   if (live(fid)) goto('d_porta');
+}
+PH.d_spareggio = async fid => {
+  const dd = S.dd; dd.svotes = {}; dd.sshown = {};
+  await say('spareggio', { lista: listNames(dd.tied), sure: dd.sure.length ? listNames(dd.sure) + (dd.sure.length > 1 ? ' sono già al ballottaggio. ' : ' è già al ballottaggio. ') : '' });
+  if (!live(fid)) return;
+  botsVote(fid, 'svote');
+  await waitFor(S.settings.voteSec, () => alive().every(p => dd.svotes[p.id] || (dd.tied.length === 1)), { tick: true });
+  if (!live(fid)) return;
+  for (const [, t] of shuffle(Object.entries(dd.svotes).filter(([v, t]) => P(v).alive && dd.tied.includes(t)))) {
+    dd.sshown[t] = (dd.sshown[t] || 0) + 1; changed(); AUDIO.sfx('tamburo');
+    await say('unVoto', { nome: name(t) }); if (!live(fid)) return;
+    await sleep(300);
+  }
+  const ids = dd.tied.slice(); ids.forEach(id => dd.sshown[id] = dd.sshown[id] || 0);
+  const pick = splitTop(dd.sshown, ids, dd.need);
+  if (pick.tied.length) { dd.top = dd.sure.concat(pick.sure, pick.tied); changed(); await say('spareggioPari', { lista: listNames(pick.tied) }); }
+  else dd.top = dd.sure.concat(pick.sure);
+  changed();
+  if (live(fid)) announceTop(fid);
 };
 PH.d_porta = async fid => {
   const dd = S.dd; dd.bring = {};
@@ -252,7 +303,9 @@ PH.d_porta = async fid => {
   const set = [...dd.top];
   dd.top.forEach(id => { const b = dd.bring[id]; if (b && !set.includes(b) && P(b).alive) set.push(b); });
   dd.ballot = set; changed();
-  await say('portati', { lista: listNames(set) });
+  const brought = dd.top.filter(id => dd.bring[id] && set.includes(dd.bring[id]));
+  dd.broughtLine = brought.length ? brought.map(id => name(id) + ' si porta dietro ' + name(dd.bring[id])).join('. ') + '.' : 'Nessuno si è portato dietro qualcuno.';
+  await sayLine(dd.broughtLine);
   if (live(fid)) goto('d_faccia');
 };
 PH.d_faccia = async fid => {
@@ -266,6 +319,7 @@ PH.d_ballvoto = async fid => {
   const dd = S.dd; dd.bvotes = {}; dd.bshown = {};
   if (dd.ballot.length === 1) { dd.out = dd.ballot[0]; goto('d_ultima'); return; }
   await say('votoBallottaggio'); if (!live(fid)) return;
+  if (dd.broughtLine && !dd.revote) { await sayLine('Ricordate: ' + dd.broughtLine); if (!live(fid)) return; }
   botsVote(fid, 'bvote');
   await waitFor(S.settings.voteSec, () => alive().every(p => dd.bvotes[p.id]), { tick: true });
   if (!live(fid)) return;
@@ -341,7 +395,7 @@ function botsRole(fid, role) {
 function botDone(fid, id) { const p = P(id); if (p && p.bot) botLater(fid, 2500 + Math.random() * 4000, () => act(id, { t: 'done' })); }
 function botsVote(fid, kind) {
   alive().filter(p => p.bot).forEach(p => botLater(fid, 2000 + Math.random() * 7000, () => {
-    let opts = kind === 'vote' ? alive().filter(x => x.id !== p.id) : S.dd.ballot.filter(id => id !== p.id).map(P);
+    let opts = kind === 'vote' ? alive().filter(x => x.id !== p.id) : (kind === 'svote' ? S.dd.tied : S.dd.ballot).filter(id => id !== p.id).map(P);
     if (p.role === 'lupo') { const good = opts.filter(x => x.role !== 'lupo'); if (good.length) opts = good; }
     if (opts.length) act(p.id, { t: kind, target: rnd(opts).id });
   }));
@@ -372,8 +426,9 @@ function viewFor(p) {
     const idx = dd.order ? dd.order.indexOf(dd.speaker) : -1;
     v.nextSpeaker = idx >= 0 ? (dd.order.slice(idx + 1).map(P).find(x => x && x.alive) || {}).name || null : null;
     if (S.phase === 'd_voto' && p.alive) v.vote = { options: al.filter(x => x.id !== p.id), mine: dd.votes[p.id] || null };
-    if (S.phase === 'd_porta' && dd.top.includes(p.id)) v.bring = { other: dd.top.filter(x => x !== p.id).map(name)[0] || null, options: al.filter(x => !dd.top.includes(x.id)), done: p.id in dd.bring, mine: dd.bring[p.id] ?? null };
-    if (S.phase === 'd_ballvoto' && p.alive) v.bvote = { options: dd.ballot.filter(id => id !== p.id).map(id => ({ id, name: name(id), note: dd.top.includes(id) ? '' : 'portato al ballottaggio' })), mine: dd.bvotes[p.id] || null, inBallot: dd.ballot.includes(p.id) };
+    if (S.phase === 'd_spareggio' && p.alive) v.svote = { options: dd.tied.filter(id => id !== p.id).map(id => ({ id, name: name(id) })), mine: dd.svotes[p.id] || null, inTie: dd.tied.includes(p.id) };
+    if (S.phase === 'd_porta' && dd.top.includes(p.id)) v.bring = { other: listNames(dd.top.filter(x => x !== p.id)) || null, options: al.filter(x => !dd.top.includes(x.id)), done: p.id in dd.bring, mine: dd.bring[p.id] ?? null };
+    if (S.phase === 'd_ballvoto' && p.alive) v.bvote = { options: dd.ballot.filter(id => id !== p.id).map(id => ({ id, name: name(id), note: dd.top.includes(id) ? '' : 'portato da ' + name(dd.top.find(t => dd.bring[t] === id) || '') })), mine: dd.bvotes[p.id] || null, inBallot: dd.ballot.includes(p.id) };
     if (['d_faccia', 'd_porta', 'd_ballvoto'].includes(S.phase)) v.ballot = dd.ballot.length ? dd.ballot.map(name) : dd.top.map(name);
     if (S.phase === 'd_ultima') v.out = { id: dd.out, name: name(dd.out) };
   }
@@ -404,7 +459,7 @@ function headerInfo() {
     n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
     d_turni: [G, 'SOSPETTI A TURNO', '#F2C14A', '#1A1205'], d_discussione: [G, 'DISCUSSIONE' + t, '#F2C14A', '#1A1205'],
     d_voto: [G, 'VOTO SEGRETO' + t, '#3FA66B', '#FFFFFF'], d_lettura: [G, 'ECCO I VOTI', '#E2552B', '#FFFFFF'],
-    d_porta: [G, 'BALLOTTAGGIO' + t, '#D7262B', '#FFFFFF'], d_faccia: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'],
+    d_spareggio: [G, 'SPAREGGIO' + t, '#E2552B', '#FFFFFF'], d_porta: [G, 'BALLOTTAGGIO' + t, '#D7262B', '#FFFFFF'], d_faccia: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'],
     d_ballvoto: [G, 'BALLOTTAGGIO' + t, '#D7262B', '#FFFFFF'], d_ultima: [G, 'ULTIMA PAROLA' + t, '#D7262B', '#FFFFFF'],
     fine: ['FINE', 'PARTITA FINITA', S.winner === 'lupi' ? '#C8202A' : '#F2C14A', S.winner === 'lupi' ? '#FFFFFF' : '#1A1205']
   };
@@ -426,7 +481,7 @@ function render() {
   if (S.countdown && $('countdown').textContent !== String(S.countdown)) { $('countdown').textContent = S.countdown; $('countdown').style.animation = 'none'; void $('countdown').offsetWidth; $('countdown').style.animation = ''; }
   $('sub').classList.toggle('hidden', !S.owl || S.phase === 'lobby');
   $('subText').textContent = S.owl;
-  $('bSettings').style.display = S.phase === 'lobby' ? '' : 'none';
+  $('sTest').disabled = $('sBots').disabled = S.phase !== 'lobby';
 }
 setInterval(() => { if (S.timer) { const [ti, ba, bb, bf] = headerInfo(); const b = document.querySelector('.h-badge'); if (b) b.textContent = ba; } renderBadges(); }, 250);
 
@@ -465,6 +520,11 @@ function houseState(id) {
   if (dd) {
     if (ph === 'd_turni') { if (dd.speaker === id) { spot = true; badge = ['PARLA' + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (dd.spoke[id]) badge = ['✓ ha parlato', 'rgba(20,16,10,.85)', '#F4E9C8']; else dim = true; }
     if (ph === 'd_voto' && p.alive) badge = dd.votes[id] ? ['✓ votato', '#3FA66B', '#fff'] : ['sta votando…', 'rgba(20,16,10,.85)', '#F4E9C8'];
+    if (ph === 'd_spareggio') {
+      if (dd.sure.includes(id)) badge = ['BALLOTTAGGIO', '#D7262B', '#fff'];
+      else if (dd.tied.includes(id)) { const b = dd.sshown[id] || 0; badge = b ? [b + (b === 1 ? ' voto' : ' voti'), '#F29A3A', '#1A1205'] : ['SPAREGGIO', '#E2552B', '#fff']; hot = true; }
+      else if (p.alive) { dim = true; badge = dd.svotes[id] ? ['✓ votato', '#3FA66B', '#fff'] : null; }
+    }
     const inBal = ['d_porta', 'd_faccia', 'd_ballvoto', 'd_ultima'].includes(ph);
     if (ph === 'd_lettura' || inBal) {
       const v = dd.shown[id] || 0, top = dd.top.includes(id), brought = dd.ballot.includes(id) && !top;
@@ -476,7 +536,7 @@ function houseState(id) {
         hot = top || brought;
       }
       if (ph === 'd_ballvoto') {
-        if (dd.ballot.includes(id)) { const b = dd.bshown[id] || 0; badge = b ? [b + (b === 1 ? ' voto' : ' voti'), '#F29A3A', '#1A1205'] : [p.alive && dd.bvotes[id] ? '✓ votato' : 'in ballottaggio', '#D7262B', '#fff']; hot = true; }
+        if (dd.ballot.includes(id)) { const b = dd.bshown[id] || 0; const by = dd.top.find(t => dd.bring[t] === id); badge = b ? [b + (b === 1 ? ' voto' : ' voti'), '#F29A3A', '#1A1205'] : [by && !dd.top.includes(id) ? 'portato da ' + name(by) : 'in ballottaggio', '#D7262B', '#fff']; hot = true; }
         else if (p.alive) { dim = true; badge = dd.bvotes[id] ? ['✓ votato', '#3FA66B', '#fff'] : null; }
       }
       if (ph === 'd_ultima') { if (dd.out === id) { badge = ['ESCE · ULTIMA PAROLA', '#D7262B', '#fff']; hot = true; } else if (p.alive) dim = true; }
@@ -515,7 +575,7 @@ function renderHouses() {
 function renderBadges() {
   if (S.phase === 'lobby' || S.phase === 'fine') { $('badges').innerHTML = ''; return; }
   computeLayout();
-  const big = ['d_lettura', 'd_ballvoto'].includes(S.phase);
+  const big = ['d_lettura', 'd_ballvoto', 'd_spareggio'].includes(S.phase);
   const items = [];
   layout.forEach(({ id, x, y, s }) => {
     const st = houseState(id); if (!st.badge) return;
@@ -598,9 +658,9 @@ function newGame() {
 }
 function togglePause() {
   if (S.phase === 'lobby') return;
-  paused = !paused; AUDIO.setPaused(paused); $('pause').classList.toggle('hidden', !paused); broadcast();
+  paused = !paused; if (paused) pauseCount++; AUDIO.setPaused(paused); $('pause').classList.toggle('hidden', !paused); broadcast();
 }
-function skip() { if (paused) return; skipReq = true; AUDIO.stopSpeech(); }
+function skip() { if (paused) return; skipReq = true; skipFlag = true; AUDIO.stopSpeech(); }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); togglePause(); }
@@ -620,7 +680,7 @@ $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15);
-  s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7);
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); }
   $('settings').classList.add('hidden'); changed();
 };
 $('sReset').onclick = () => { if (!window.confirm('Chiudere la stanza? I telefoni dovranno rientrare col nuovo codice.')) return; const st = S.settings; localStorage.removeItem(SAVE_KEY); S = fresh(); S.settings = st; save(); location.reload(); };
