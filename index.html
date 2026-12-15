@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lupus della Mancave – TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/tv.css">
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <img id="bgN" class="bg" src="img/piazza-notte.webp" alt="">
+    <img id="bgD" class="bg hidden" src="img/piazza-giorno.webp" alt="">
+    <div id="fx"></div>
+    <div id="header"></div>
+    <img id="owl" src="img/gufo-v3.webp" alt="Il gufo narratore">
+    <div id="houses"></div>
+    <div id="badges"></div>
+    <div id="chars"></div>
+    <div id="center"></div>
+    <div id="countdown" class="hidden"></div>
+    <div id="sub" class="hidden"><span class="who">Gufo: </span><span id="subText"></span></div>
+    <div id="pause" class="hidden"><div>PAUSA</div><small>premi la barra spaziatrice per continuare</small></div>
+  </div>
+</div>
+<div id="controls">
+  <button id="bPause" title="Pausa (barra spaziatrice)">Pausa</button>
+  <button id="bSkip" title="Avanti (tasto N)">Avanti</button>
+  <button id="bMute" title="Audio (tasto M)">Audio</button>
+  <button id="bSettings">Impostazioni</button>
+  <button id="bNew">Nuova partita</button>
+</div>
+<div id="settings" class="hidden">
+  <div class="panel">
+    <h2>Impostazioni</h2>
+    <label>Secondi a testa nel giro dei sospetti <input type="number" id="sTurn" min="10" max="180"></label>
+    <label>Secondi di discussione libera <input type="number" id="sDiscuss" min="0" max="900"></label>
+    <label>Secondi del faccia a faccia <input type="number" id="sFace" min="20" max="600"></label>
+    <label>Secondi della chat dei lupi <input type="number" id="sChat" min="20" max="300"></label>
+    <label>Secondi per votare <input type="number" id="sVote" min="10" max="120"></label>
+    <label>Secondi per l'ultima parola <input type="number" id="sLast" min="5" max="60"></label>
+    <label class="row"><input type="checkbox" id="sTest"> Partita di prova con giocatori finti</label>
+    <label>Quanti giocatori finti <input type="number" id="sBots" min="1" max="15"></label>
+    <div class="btns"><button id="sSave">Salva</button><button id="sReset" class="ghost">Chiudi la stanza e ricomincia da zero</button></div>
+  </div>
+</div>
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="js/lines.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/net.js"></script>
+<script src="js/tv.js"></script>
+</body>
+</html>

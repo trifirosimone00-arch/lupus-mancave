@@ -1,0 +1,176 @@
+// ===================== LUPUS DELLA MANCAVE – TELEFONO =====================
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const room = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+const KEY = 'lupus-mancave-player-' + room;
+const ROLE = {
+  lupo: { img: 'img/lupo-dipinto.webp', name: 'LUPO', col: '#E2552B', bg: '#3A1414', team: 'SQUADRA: LUPI', desc: 'Di notte, con il tuo branco, scegli chi eliminare. Di giorno fingi di essere un innocente.' },
+  veggente: { img: 'img/veggente-dipinto.webp', name: 'VEGGENTE', col: '#B58CFF', bg: '#2A1B4A', team: 'SQUADRA: VILLAGGIO', desc: 'Ogni notte scegli un giocatore e scopri se è un lupo. Se ti scoprono, sei il primo bersaglio.' },
+  guardia: { img: 'img/guardia-dipinto.webp', name: 'GUARDIA', col: '#5EA2FF', bg: '#13284A', team: 'SQUADRA: VILLAGGIO', desc: 'Ogni notte proteggi una persona dai lupi. Non te stesso, e non la stessa persona due notti di fila.' },
+  medium: { img: 'img/medium-dipinto.webp', name: 'MEDIUM', col: '#4FD1C5', bg: '#0F3335', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte gli spiriti ti dicono se l'ultimo cacciato col voto era un lupo." },
+  contadino: { img: 'img/contadino.webp', name: 'CONTADINO', col: '#E0B455', bg: '#3A2A12', team: 'SQUADRA: VILLAGGIO', desc: 'Nessun potere: solo la tua voce e il tuo voto. Smaschera i lupi!' }
+};
+let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
+let st = null, timerEnd = null, sel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
+
+if (!room) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
+
+function connect() {
+  conn = NET.join(room, {
+    onOpen: () => { $('conn').classList.add('hidden'); if (me) conn.send({ t: 'hello', pid: me.pid, name: me.name }); else render(); },
+    onClose: () => $('conn').classList.remove('hidden'),
+    onMessage: onMsg
+  });
+}
+function onMsg(m) {
+  if (m.t === 'welcome') { me = { pid: m.pid, name: m.name }; localStorage.setItem(KEY, JSON.stringify(me)); return; }
+  if (m.t === 'nameTaken') { alert('Questo nome è già preso, scegline un altro.'); me = null; render(); return; }
+  if (m.t === 'late') { st = { phase: 'late' }; render(); return; }
+  if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
+  if (m.t === 'state') {
+    if (m.phase !== lastPhase) { sel = null; lastPhase = m.phase; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
+    $('pauseP').classList.toggle('hidden', !m.paused);
+    render();
+  }
+}
+function actsNow(m) { return !!(m.wolf || m.seer || m.guard || m.medium || m.vote || m.bring || m.bvote || (m.speaker && m.speaker.id === m.me.id) || (m.out && m.out.id === m.me.id)); }
+const left = () => timerEnd ? Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000)) : null;
+const fmt = s => s == null ? '' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+setInterval(() => { document.querySelectorAll('[data-t]').forEach(el => { const s = left(); el.textContent = fmt(s) || (el.tagName === 'B' ? '…' : ''); const t = el.closest('.timer'); if (t) t.classList.toggle('low', s != null && s <= 5); }); }, 250);
+const send = m => conn && conn.send(m);
+
+// ---------- schermate ----------
+function top(title, pill, col = '#F29A3A', fg = '#1A1205') {
+  return `<div class="top"><b>${esc(title)}</b>${pill ? `<span class="pill" style="background:${col};color:${fg}">${esc(pill)}${timerEnd ? ' · <span data-t>${fmt(left())}</span>' : ''}</span>` : ''}</div>`;
+}
+function optList(opts, cls = 'list', noteFn) {
+  return `<div class="${cls}">` + opts.map(o => `<button class="opt ${sel === o.id ? 'sel' : ''}" data-sel="${esc(o.id)}"><span class="dot">${esc(o.name[0] || '?')}</span><span class="nm">${esc(o.name)}</span><small>${esc(noteFn ? noteFn(o) : (o.note || ''))}</small></button>`).join('') + `</div>`;
+}
+function cardHtml(role, on) {
+  const r = ROLE[role];
+  return `<div class="cardwrap"><div class="flip ${on ? 'on' : ''}" id="flip">
+    <div class="face back"><img src="img/luna-carta.webp" alt=""><div class="lab"><b>LUPUS</b><span>DELLA MANCAVE</span></div></div>
+    <div class="face front" style="background:${r.bg};border-color:${r.col}"><img src="${r.img}" alt=""><b>${r.name}</b><p>${esc(r.desc)}</p><small style="color:${r.col}">${r.team}</small></div>
+  </div></div>`;
+}
+function phaseTitle(s) { return s.phase.startsWith('n_') || s.phase === 'reveal' ? 'NOTTE ' + (s.night || 1) : s.phase === 'fine' ? 'FINE' : 'GIORNO ' + s.day; }
+
+function render() {
+  const A = $('app');
+  if (!me) {
+    A.innerHTML = `<div class="center"><img src="img/gufo-v3.webp" style="height:150px" alt=""><h1>Lupus della Mancave</h1><p class="note">Scrivi il tuo nome: comparirà sul cartello della tua casa.</p>
+      <input class="name" id="nm" maxlength="14" placeholder="Il tuo nome" autocomplete="off"></div><div class="bottom"><button class="btn big" id="go">Entra nel villaggio</button></div>`;
+    $('go').onclick = () => { const n = $('nm').value.trim(); if (!n) return; me = { pid: null, name: n }; send({ t: 'hello', name: n }); wake(); A.innerHTML = `<div class="center"><p class="note">Entro nel villaggio…</p></div>`; };
+    $('nm').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+    return;
+  }
+  if (!st) { A.innerHTML = `<div class="center"><p class="note">Mi collego alla TV…</p></div>`; return; }
+  const s = st, m = s.me || {};
+  let h = '';
+  const ph = s.phase;
+  if (ph === 'late') h = `<div class="center"><img src="img/gufo-v3.webp" style="height:140px" alt=""><h2>Partita in corso</h2><p class="note">Aspetta la prossima: quando torna la stanza, ricarica questa pagina.</p></div>`;
+  else if (ph === 'lobby') h = `${top('LUPUS', 'IN ATTESA')}<div class="center"><img src="img/gufo-v3.webp" style="height:150px" alt=""><h2>Ciao ${esc(m.name)}!</h2><p class="note">Sei dentro. Aspetta che inizi la partita.</p><p class="muted">${esc((s.lobby?.names || []).join(' · '))}</p></div>`;
+  else if (ph === 'fine') {
+    const win = s.end.winner === 'lupi';
+    h = `${top('FINE', win ? 'VINCONO I LUPI' : 'VINCE IL VILLAGGIO', win ? '#C8202A' : '#F2C14A', win ? '#fff' : '#1A1205')}<div class="center"><h2>${win ? 'I lupi hanno vinto' : 'Il villaggio ha vinto'}</h2>
+      <div class="roles">${s.end.roles.map(r => `<div style="opacity:${r.alive ? 1 : .55}"><span>${esc(r.name)}</span><b style="color:${ROLE[r.role].col}">${ROLE[r.role].name}</b></div>`).join('')}</div></div>`;
+  }
+  else if (!m.alive && ph !== 'reveal') h = `${top(phaseTitle(s), 'SEI FUORI', '#555', '#fff')}<div class="center"><img src="img/casa-distrutta-dipinta.webp" style="height:150px" alt=""><h2>Sei fuori dal gioco</h2><p class="note">La tua casa è bruciata. Da adesso non puoi più parlare né votare: goditi lo spettacolo, senza fare facce!</p></div>`;
+  else if (ph === 'reveal') {
+    h = `${top('LA TUA CARTA', 'SEGRETA')}<p class="note" style="text-align:center">Tocca la carta per girarla, senza farti vedere.</p>${cardHtml(m.role, flipped)}
+      <div class="bottom"><button class="btn ${m.seen ? 'green' : ''}" id="seen" ${flipped && !m.seen ? '' : 'disabled'}>${m.seen ? '✓ Fatto, aspetta gli altri' : 'Ho visto, nascondi'}</button></div>`;
+  }
+  else if (s.wolf) {
+    const w = s.wolf;
+    h = `${top(phaseTitle(s), 'CHAT DEI LUPI', '#E2552B', '#fff')}
+      <div class="box wolf"><img src="img/lupo-dipinto.webp" alt=""><div><b>Sei un lupo, ${esc(m.name)}</b><div class="muted" style="color:#F4D2C4">${w.mates.length ? 'Il tuo branco: ' + esc(w.mates.join(', ')) + '.' : 'Sei rimasto solo.'} La chat si cancella all'alba.</div></div></div>
+      <div class="chat" id="chat">${w.chat.map(c => `<div class="msg ${c.me ? 'me' : 'them'}">${c.me ? '' : `<b>${esc(c.from)}</b>`}${esc(c.text)}</div>`).join('') || '<p class="muted" style="text-align:center">Scrivete qui per mettervi d\'accordo.</p>'}</div>
+      ${w.mates.length ? `<div class="send"><input id="msg" maxlength="200" placeholder="Scrivi al branco…" value="${esc(chatDraft)}"><button id="sendB" aria-label="Invia">›</button></div>` : ''}
+      <div class="muted" style="font-weight:700;letter-spacing:1px">CHI ELIMINATE STANOTTE?</div>
+      <div class="grid3">${w.options.map(o => { const by = w.picks.filter(p => p.target === o.id).map(p => p.who); return `<button class="opt ${w.myPick === o.id ? 'sel' : ''}" data-wolf="${esc(o.id)}">${esc(o.name)}<small>${esc(by.length ? by.join(', ') + (w.myPick === o.id ? ' + tu' : '') : (w.myPick === o.id ? 'tu' : ''))}</small></button>`; }).join('')}</div>
+      <p class="muted" style="text-align:center">Toccate tutti lo stesso nome per scegliere.</p>`;
+  }
+  else if (s.seer) {
+    const v = s.seer;
+    if (v.target) h = `${top(phaseTitle(s), 'VEGGENTE', '#B58CFF', '#1A0F30')}<div class="center"><img src="img/veggente-dipinto.webp" style="height:170px" alt=""><p class="note">La sfera ha parlato…</p>
+      <div class="result" style="background:${v.result ? 'rgba(226,85,43,.25)' : 'rgba(63,166,107,.25)'};border:2px solid ${v.result ? '#E2552B' : '#3FA66B'}">${esc(v.targetName)} ${v.result ? 'È UN LUPO' : 'NON è un lupo'}</div><p class="muted">Ricordatelo. Tra poco il gufo ti dirà di rimettere la benda.</p></div>`;
+    else h = `${top(phaseTitle(s), 'VEGGENTE', '#B58CFF', '#1A0F30')}<h2>Su chi posi lo sguardo?</h2><p class="note">Scegli un giocatore: scoprirai se è un lupo.</p>${optList(v.options)}<div class="bottom"><button class="btn" id="ok" ${sel ? '' : 'disabled'}>Guarda nella sfera</button></div>`;
+  }
+  else if (s.guard) {
+    const g = s.guard;
+    if (g.target) h = `${top(phaseTitle(s), 'GUARDIA', '#5EA2FF', '#0A1630')}<div class="center"><img src="img/guardia-dipinto.webp" style="height:170px" alt=""><h2>Stanotte proteggi ${esc((s.players.find(p => p.id === g.target) || {}).name)}</h2><p class="muted">Rimetti la benda quando te lo dice il gufo.</p></div>`;
+    else h = `${top(phaseTitle(s), 'GUARDIA', '#5EA2FF', '#0A1630')}<h2>Chi proteggi stanotte?</h2><p class="note">Non puoi proteggere te stesso${g.last ? ', né ' + esc(g.last) + ' come ieri' : ''}.</p>${optList(g.options)}<div class="bottom"><button class="btn" id="ok" ${sel ? '' : 'disabled'}>Proteggi</button></div>`;
+  }
+  else if (s.medium) {
+    const md = s.medium;
+    h = `${top(phaseTitle(s), 'MEDIUM', '#4FD1C5', '#06201E')}<div class="center"><img src="img/medium-dipinto.webp" style="height:170px" alt="">${md.none ? '<h2>Stanotte non c\'è niente da vedere</h2><p class="note">Nessuno è ancora stato cacciato col voto. Aspetta qualche secondo.</p>' :
+      `<p class="note">Gli spiriti sussurrano…</p><div class="result" style="background:${md.wolf ? 'rgba(226,85,43,.25)' : 'rgba(63,166,107,.25)'};border:2px solid ${md.wolf ? '#E2552B' : '#3FA66B'}">${esc(md.name)} ${md.wolf ? 'ERA UN LUPO' : 'NON era un lupo'}</div>`}</div>
+      <div class="bottom"><button class="btn" id="mok">Ho visto</button></div>`;
+  }
+  else if (ph.startsWith('n_')) h = `${top(phaseTitle(s), 'NOTTE', '#2A3A6E', '#F4E9C8')}<div class="center"><div class="moon"></div><h2>Benda giù</h2><p class="note">Dormi… e speriamo di vederti all'alba.</p></div>${cardLink()}`;
+  else if (ph === 'alba') h = `${top(phaseTitle(s), "L'ALBA", '#F2C14A')}<div class="center"><h2>È l'alba!</h2><p class="note">Toglietevi le bende e guardate la TV.</p></div>${cardLink()}`;
+  else if (ph === 'd_turni') {
+    if (s.speaker && s.speaker.id === m.id) h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><span class="muted" style="letter-spacing:1px">TOCCA A TE, ${esc(m.name.toUpperCase())}</span><h1>Chi sospetti,<br>e perché?</h1>
+      <div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">secondi rimasti</span></div><p class="note">Parla ad alta voce. Quando hai finito tocca il tasto, sennò allo zero il gufo passa al prossimo.</p></div>
+      <div class="bottom"><button class="btn big" id="done" style="background:#F2C14A">Ho finito</button>${s.nextSpeaker ? `<p class="muted" style="text-align:center;margin:0">Dopo di te: ${esc(s.nextSpeaker)}</p>` : ''}</div>`;
+    else h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><p class="muted">ORA PARLA</p><h1>${esc(s.speaker ? s.speaker.name : '…')}</h1><p class="note">Ascolta bene: chi accusa chi?</p></div>${cardLink()}`;
+  }
+  else if (ph === 'd_discussione') h = `${top(phaseTitle(s), 'DISCUSSIONE', '#F2C14A')}<div class="center"><h1>Discussione libera</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">Tutti contro tutti. Poi si vota.</p></div>${cardLink()}`;
+  else if (s.vote) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Chi vuoi cacciare dal villaggio?', 'Nessuno vede il tuo voto finché il gufo non lo legge.', 'VOTO SEGRETO', '#3FA66B', '#fff');
+  else if (ph === 'd_lettura') h = `${top(phaseTitle(s), 'ECCO I VOTI', '#E2552B', '#fff')}<div class="center"><h2>Il gufo legge i voti</h2><p class="note">Guarda la TV.</p></div>`;
+  else if (s.bring) {
+    const b = s.bring;
+    if (b.done) h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="center"><h2>${b.mine ? 'Porti con te ' + esc((s.players.find(p => p.id === b.mine) || {}).name) : 'Vai da solo'}</h2><p class="note">Aspetta la scelta dell'altro.</p></div>`;
+    else h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="box red"><b style="color:#FFB8A0">Sei in ballottaggio${b.other ? ' con ' + esc(b.other) : ''}</b><span class="note">Puoi portare con te una persona che secondo te merita di essere votata. Non sei obbligato.</span></div>
+      <h2>Chi porti con te?</h2>${optList(b.options)}<div class="bottom"><button class="btn red" id="bringB" ${sel ? '' : 'disabled'}>${sel ? 'Porto ' + esc((b.options.find(o => o.id === sel) || {}).name) : 'Scegli qualcuno'}</button><button class="btn ghost" id="alone">No, vado da solo</button></div>`;
+  }
+  else if (ph === 'd_porta') h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="center"><h2>${esc((s.ballot || []).join(' e '))} sono al ballottaggio</h2><p class="note">Stanno scegliendo se portarsi dietro qualcuno… magari proprio te.</p></div>`;
+  else if (ph === 'd_faccia') { const inB = (s.ballot || []).includes(m.name); h = `${top(phaseTitle(s), 'FACCIA A FACCIA', '#D7262B', '#fff')}<div class="center"><h1>${inB ? 'Difenditi!' : 'Faccia a faccia'}</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">In ballottaggio: ${esc((s.ballot || []).join(', '))}.${inB ? '' : ' Fai le tue domande!'}</p></div>`; }
+  else if (s.bvote) h = voteScreen(s, s.bvote.options, s.bvote.mine, 'bvote', 'Chi deve uscire?', 'Si vota solo tra chi è in ballottaggio.' + (s.bvote.inBallot ? " Il tuo nome non c'è: non puoi votarti." : ''), 'BALLOTTAGGIO', '#D7262B', '#fff');
+  else if (ph === 'd_ultima') {
+    if (s.out && s.out.id === m.id) h = `${top(phaseTitle(s), 'ULTIMA PAROLA', '#D7262B', '#fff')}<div class="center"><h1>Il villaggio ti caccia</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">Hai qualche secondo per un'ultima frase. Puoi dire quello che vuoi… ma nessuno potrà verificarlo.</p></div><div class="bottom"><button class="btn big red" id="done">Ho finito</button></div>`;
+    else h = `${top(phaseTitle(s), 'ULTIMA PAROLA', '#D7262B', '#fff')}<div class="center"><p class="muted">ESCE</p><h1>${esc(s.out ? s.out.name : '')}</h1><p class="note">Ascolta la sua ultima parola.</p></div>`;
+  }
+  else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
+
+  if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
+  // conserva il testo che stai scrivendo e lo scroll della chat
+  const inp = $('msg'), hadFocus = inp && document.activeElement === inp;
+  if (inp) chatDraft = inp.value;
+  A.innerHTML = h;
+  bind();
+  if (hadFocus && $('msg')) { const n = $('msg'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+}
+function cardLink() { return st && st.me && st.me.alive && st.me.role ? `<div class="bottom"><button class="linkbtn" id="showCard">Rivedi la mia carta</button></div>` : ''; }
+function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
+  if (mine) return `${top(phaseTitle(s), pill, col, fg)}<div class="center"><h2>Hai votato ${esc((opts.find(o => o.id === mine) || {}).name)}</h2><p class="note">Aspetta gli altri. Il gufo leggerà i voti uno alla volta.</p></div>`;
+  return `${top(phaseTitle(s), pill, col, fg)}<div><p class="muted" style="margin:0">Ciao ${esc(s.me.name)}</p><h1>${q}</h1><p class="note">${note}</p></div>${optList(opts)}<div class="bottom"><button class="btn" id="voteB" data-kind="${kind}" ${sel ? '' : 'disabled'}>${sel ? 'Conferma: voto ' + esc((opts.find(o => o.id === sel) || {}).name) : 'Scegli un nome'}</button></div>`;
+}
+function bind() {
+  document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel; render(); });
+  const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { flipped = !flipped; render(); };
+  const seen = $('seen'); if (seen) seen.onclick = () => { send({ t: 'seen' }); flipped = false; };
+  document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => send({ t: 'wolfPick', target: b.dataset.wolf }));
+  const sb = $('sendB'), mi = $('msg');
+  if (sb) { const go = () => { const t = mi.value.trim(); if (t) { send({ t: 'chat', text: t }); chatDraft = ''; mi.value = ''; } }; sb.onclick = go; mi.onkeydown = e => { if (e.key === 'Enter') go(); }; mi.oninput = () => chatDraft = mi.value; }
+  const ch = $('chat'); if (ch) ch.scrollTop = ch.scrollHeight;
+  const ok = $('ok'); if (ok) ok.onclick = () => { if (!sel) return; send({ t: st.seer ? 'seerPick' : 'guardPick', target: sel }); };
+  const mok = $('mok'); if (mok) mok.onclick = () => send({ t: 'mediumOk' });
+  const done = $('done'); if (done) done.onclick = () => { send({ t: 'done' }); done.disabled = true; done.textContent = 'Fatto!'; };
+  const vb = $('voteB'); if (vb) vb.onclick = () => { if (sel) send({ t: vb.dataset.kind, target: sel }); };
+  const bb = $('bringB'); if (bb) bb.onclick = () => { if (sel) send({ t: 'bring', target: sel }); };
+  const al = $('alone'); if (al) al.onclick = () => send({ t: 'bring', target: null });
+  const sc = $('showCard'); if (sc) sc.onclick = () => { showCard = true; render(); };
+  const hc = $('hideCard'); if (hc) hc.onclick = () => { showCard = false; render(); };
+}
+// schermo sempre acceso durante la partita
+let lock = null;
+async function wake() { try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {} }
+document.addEventListener('click', wake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+
+connect();
+render();
+})();
