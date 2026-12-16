@@ -111,3 +111,5 @@ body.mouse #controls{opacity:1}
 .badge.vote{display:flex;flex-direction:column;align-items:center;border-radius:14px;padding:5px 12px 6px;line-height:1.15;border:2px solid rgba(255,255,255,.85)}
 .badge.vote small{font-size:15px;font-weight:700;opacity:.95}
 .badge.vote::after{content:'';position:absolute;left:calc(50% + var(--tail, 0px) - 9px);bottom:-10px;border:9px solid transparent;border-bottom:0;border-top:10px solid var(--bg)}
+
+#settings .cons{color:#9AA3C7;font-style:normal;font-size:13px}
