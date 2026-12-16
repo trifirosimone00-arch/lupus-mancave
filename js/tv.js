@@ -521,7 +521,7 @@ function render() {
   if (S.countdown && $('countdown').textContent !== String(S.countdown)) { $('countdown').textContent = S.countdown; $('countdown').style.animation = 'none'; void $('countdown').offsetWidth; $('countdown').style.animation = ''; }
   $('sub').classList.toggle('hidden', !S.owl || S.phase === 'lobby');
   $('subText').textContent = S.owl;
-  $('sTest').disabled = $('sBots').disabled = !(S.phase === 'lobby' || S.phase === 'fine');
+  $('sTest').disabled = $('sBots').disabled = S.phase !== 'lobby';
 }
 setInterval(() => { if (S.timer) { const [ti, ba, bb, bf] = headerInfo(); const b = document.querySelector('.h-badge'); if (b) b.textContent = ba; } renderBadges(); }, 250);
 
@@ -736,17 +736,17 @@ $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
-  if (S.phase === 'lobby' || S.phase === 'fine') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
 function rolesUi() {
-  const lobby = S.phase === 'lobby' || S.phase === 'fine';
+  const lobby = S.phase === 'lobby';
   ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium'].forEach(id => $(id).disabled = !lobby);
   $('sRolesBox').classList.toggle('off', !$('sRolesManual').checked);
   const n = S.players.filter(p => !p.bot).length + ($('sTest').checked ? (parseInt($('sBots').value, 10) || 0) : 0);
   const st = { rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
-  if (!lobby) { $('sRolesMsg').textContent = 'Partita in corso: i ruoli si cambiano a fine partita o dalla stanza d\'attesa.'; return; }
+  if (!lobby) { $('sRolesMsg').textContent = 'I ruoli si scelgono solo prima di iniziare: premi "Nuova partita" per tornare alla stanza d\'attesa.'; return; }
   if (n < 4) { $('sRolesMsg').textContent = 'Con almeno 4 giocatori ti dico come vengono i ruoli.'; return; }
   const plan = rolePlan(n, st), c = r => plan.roles.filter(x => x === r).length;
   $('sRolesMsg').textContent = `Con ${n} giocatori: ${c('lupo')} lupi, ${['veggente', 'guardia', 'medium'].filter(c).join(', ') || 'nessun ruolo speciale'}, ${n - plan.roles.length} contadini. ${plan.note}`;
