@@ -83,7 +83,7 @@ window.LINES = {
     "{a} e {b} sono i più votati. Si va al ballottaggio!",
     "Ballottaggio tra {a} e {b}. Il villaggio deciderà chi dei due se ne va."
   ],
-  ballottaggioUno: ["{a} è il più votato. Si va al ballottaggio!"],
+  ballottaggioUno: ["Solo {a} ha preso voti. Può portarsi dietro qualcuno al ballottaggio, oppure affrontare il villaggio da solo."],
   ballottaggioTanti: ["Al ballottaggio vanno {lista}."],
   spareggio: [
     "{sure}Per l'ultimo posto c'è un pareggio tra {lista}. Votino veloce, solo tra loro!",

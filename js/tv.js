@@ -80,7 +80,7 @@ function act(pid, m) {
     case 'bring': if (S.phase === 'd_porta' && dd.top.includes(pid) && !(pid in dd.bring)) {
       if (m.target === null || validTarget(m.target, x => !dd.top.includes(x.id))) { dd.bring[pid] = m.target; changed(); wake(); } } break;
     case 'svote': if (S.phase === 'd_spareggio' && p.alive && dd.tied.includes(m.target) && m.target !== pid) { dd.svotes[pid] = m.target; changed(); wake(); } break;
-    case 'bvote': if (S.phase === 'd_ballvoto' && p.alive && dd.ballot.includes(m.target) && m.target !== pid) { dd.bvotes[pid] = m.target; changed(); wake(); } break;
+    case 'bvote': if (S.phase === 'd_ballvoto' && p.alive && !dd.ballot.includes(pid) && dd.ballot.includes(m.target)) { dd.bvotes[pid] = m.target; changed(); wake(); } break;
   }
 }
 function validTarget(id, extra) { const t = P(id); return !!(t && t.alive && (!extra || extra(t))); }
@@ -193,7 +193,7 @@ PH.n_lupi = async fid => {
   await say('lupiFine'); if (live(fid)) stacco(next('n_lupi'));
 };
 const NIGHT_ORDER = ['n_lupi', 'n_veggente', 'n_guardia', 'n_medium', 'alba'];
-function next(ph) { let i = NIGHT_ORDER.indexOf(ph) + 1; while (i < NIGHT_ORDER.length - 1) { const r = { n_veggente: 'veggente', n_guardia: 'guardia', n_medium: 'medium' }[NIGHT_ORDER[i]]; if (hasRole(r) && !(S.night === 1 && (S.settings.lateRoles ?? true) && (r === 'guardia' || r === 'medium'))) break; i++; } return NIGHT_ORDER[i]; }
+function next(ph) { let i = NIGHT_ORDER.indexOf(ph) + 1; while (i < NIGHT_ORDER.length - 1) { const r = { n_veggente: 'veggente', n_guardia: 'guardia', n_medium: 'medium' }[NIGHT_ORDER[i]]; if (hasRole(r) && !(S.night === 1 && (r === 'guardia' || r === 'medium'))) break; i++; } return NIGHT_ORDER[i]; }
 
 async function roleStep(fid, role, key, sec, cond) {
   AUDIO.sfx('gufo');
@@ -348,8 +348,10 @@ async function announceTop(fid) {
   if (dd.top.length === 1) await say('ballottaggioUno', { a: name(dd.top[0]) });
   else if (dd.top.length === 2) await say('ballottaggio', { a: name(dd.top[0]), b: name(dd.top[1]) });
   else await say('ballottaggioTanti', { lista: listNames(dd.top) });
-  // niente più "portarsi dietro qualcuno": al ballottaggio vanno solo i più votati
-  dd.ballot = dd.top.slice(); dd.bring = {}; dd.broughtLine = null; changed();
+  dd.bring = {}; dd.broughtLine = null;
+  // se ha preso voti uno solo, può portarsi dietro qualcuno al ballottaggio (se no va da solo ed esce)
+  if (dd.top.length === 1) { changed(); if (live(fid)) goto('d_porta'); return; }
+  dd.ballot = dd.top.slice(); changed();
   if (live(fid)) goto('d_faccia');
 }
 PH.d_spareggio = async fid => {
@@ -413,9 +415,9 @@ PH.d_ballvoto = async fid => {
   await say('votoBallottaggio'); if (!live(fid)) return;
   if (dd.broughtLine && !dd.revote) { await sayLine('Ricordate: ' + dd.broughtLine); if (!live(fid)) return; }
   botsVote(fid, 'bvote');
-  await waitFor(S.settings.voteSec, () => alive().every(p => dd.bvotes[p.id]), { tick: true });
+  await waitFor(S.settings.voteSec, () => alive().filter(p => !dd.ballot.includes(p.id)).every(p => dd.bvotes[p.id]), { tick: true });
   if (!live(fid)) return;
-  if (!(await forceVotes(fid, dd.bvotes, 'bvote', p => dd.ballot.filter(x => x !== p.id)))) return;
+  if (!(await forceVotes(fid, dd.bvotes, 'bvote', p => dd.ballot.includes(p.id) ? [] : dd.ballot.slice()))) return;
   // lettura uno alla volta
   dd.bvoters = {};
   for (const [v, t] of shuffle(Object.entries(dd.bvotes).filter(([v, t]) => P(v).alive && dd.ballot.includes(t)))) {
@@ -498,7 +500,7 @@ function botsRole(fid, role) {
 }
 function botDone(fid, id) { const p = P(id); if (p && p.bot) botLater(fid, 2500 + Math.random() * 4000, () => act(id, { t: 'done' })); }
 function botsVote(fid, kind) {
-  alive().filter(p => p.bot).forEach(p => botLater(fid, 2000 + Math.random() * 7000, () => {
+  alive().filter(p => p.bot && !(kind === 'bvote' && S.dd.ballot.includes(p.id))).forEach(p => botLater(fid, 2000 + Math.random() * 7000, () => {
     let opts = kind === 'vote' ? alive().filter(x => x.id !== p.id) : (kind === 'svote' ? S.dd.tied : S.dd.ballot).filter(id => id !== p.id).map(P);
     if (p.role === 'lupo') { const good = opts.filter(x => x.role !== 'lupo'); if (good.length) opts = good; }
     if (opts.length) act(p.id, { t: kind, target: rnd(opts).id });
@@ -547,7 +549,7 @@ function viewFor(p) {
     if (S.phase === 'd_turni' && dd.ghostVoting && !p.alive) v.gvote = { options: al, mine: dd.gvotes[p.id] || null };
     if (S.phase === 'd_spareggio' && p.alive) v.svote = { options: dd.tied.filter(id => id !== p.id).map(id => ({ id, name: name(id) })), mine: dd.svotes[p.id] || null, inTie: dd.tied.includes(p.id) };
     if (S.phase === 'd_porta' && dd.top.includes(p.id)) v.bring = { other: listNames(dd.top.filter(x => x !== p.id)) || null, options: al.filter(x => !dd.top.includes(x.id)), done: p.id in dd.bring, mine: dd.bring[p.id] ?? null };
-    if (S.phase === 'd_ballvoto' && p.alive) v.bvote = { options: dd.ballot.filter(id => id !== p.id).map(id => ({ id, name: name(id), note: dd.top.includes(id) ? '' : 'portato da ' + name(dd.top.find(t => dd.bring[t] === id) || '') })), mine: dd.bvotes[p.id] || null, inBallot: dd.ballot.includes(p.id) };
+    if (S.phase === 'd_ballvoto' && p.alive && !dd.ballot.includes(p.id)) v.bvote = { options: dd.ballot.filter(id => id !== p.id).map(id => ({ id, name: name(id), note: dd.top.includes(id) ? '' : 'portato da ' + name(dd.top.find(t => dd.bring[t] === id) || '') })), mine: dd.bvotes[p.id] || null, inBallot: dd.ballot.includes(p.id) };
     if (['d_faccia', 'd_porta', 'd_ballvoto'].includes(S.phase)) v.ballot = dd.ballot.length ? dd.ballot.map(name) : dd.top.map(name);
     if (S.phase === 'd_ultima') v.out = { id: dd.out, name: name(dd.out) };
   }
@@ -826,20 +828,20 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sLate').checked = s.lateRoles ?? true; $('sGhost').checked = s.ghostVote ?? true; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
-  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.lateRoles = $('sLate').checked; s.ghostVote = $('sGhost').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
 function rolesUi() {
   const lobby = S.phase === 'lobby';
-  ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sLate', 'sGhost'].forEach(id => $(id).disabled = !lobby);
+  ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost'].forEach(id => $(id).disabled = !lobby);
   $('sRolesBox').classList.toggle('off', !$('sRolesManual').checked);
   const n = S.players.filter(p => !p.bot).length + ($('sTest').checked ? (parseInt($('sBots').value, 10) || 0) : 0);
   const st = { rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };

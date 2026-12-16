@@ -127,7 +127,7 @@ function render() {
   else if (s.bring) {
     const b = s.bring;
     if (b.done) h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="center"><h2>${b.mine ? 'Porti con te ' + esc((s.players.find(p => p.id === b.mine) || {}).name) : 'Vai da solo'}</h2><p class="note">Aspetta la scelta dell'altro.</p></div>`;
-    else h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="box red"><b style="color:#FFB8A0">Sei in ballottaggio${b.other ? ' con ' + esc(b.other) : ''}</b><span class="note">Puoi portare con te una persona che secondo te merita di essere votata. Non sei obbligato.</span></div>
+    else h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="box red"><b style="color:#FFB8A0">${b.other ? 'Sei in ballottaggio con ' + esc(b.other) : 'Sei l\'unico votato'}</b><span class="note">Puoi portare con te una persona che secondo te merita di essere votata. Non sei obbligato.</span></div>
       <h2>Chi porti con te?</h2>${optList(b.options)}<div class="bottom"><button class="btn red" id="bringB" ${sel ? '' : 'disabled'}>${sel ? 'Porto ' + esc((b.options.find(o => o.id === sel) || {}).name) : 'Scegli qualcuno'}</button><button class="btn ghost" id="alone">No, vado da solo</button></div>`;
   }
   else if (ph === 'd_porta') h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="center"><h2>${esc((s.ballot || []).join(' e '))} sono al ballottaggio</h2><p class="note">Stanno scegliendo se portarsi dietro qualcuno… magari proprio te.</p></div>`;
@@ -140,6 +140,7 @@ function render() {
   }
   else if (s.svote) h = voteScreen(s, s.svote.options, s.svote.mine, 'svote', 'Spareggio: chi va al ballottaggio?', 'Pareggio per l\'ultimo posto. Si vota solo tra chi è a pari.' + (s.svote.inTie ? " Il tuo nome non c'è: non puoi votarti." : ''), 'SPAREGGIO', '#E2552B', '#fff');
   else if (s.bvote) h = voteScreen(s, s.bvote.options, s.bvote.mine, 'bvote', 'Chi deve uscire?', 'Si vota solo tra chi è in ballottaggio.' + (s.bvote.inBallot ? " Il tuo nome non c'è: non puoi votarti." : ''), 'BALLOTTAGGIO', '#D7262B', '#fff');
+  else if (ph === 'd_ballvoto') h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="center"><h1>Il villaggio vota</h1><p class="note">Sei in ballottaggio: come nel gioco originale, tu non voti. Incrocia le dita…</p></div>`;
   else if (ph === 'd_ultima') {
     if (s.out && s.out.id === m.id) h = `${top(phaseTitle(s), 'ULTIMA PAROLA', '#D7262B', '#fff')}<div class="center"><h1>Il villaggio ti caccia</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">Hai qualche secondo per un'ultima frase. Puoi dire quello che vuoi… ma nessuno potrà verificarlo.</p></div><div class="bottom"><button class="btn big red" id="done">Ho finito</button></div>`;
     else h = `${top(phaseTitle(s), 'ULTIMA PAROLA', '#D7262B', '#fff')}<div class="center"><p class="muted">ESCE</p><h1>${esc(s.out ? s.out.name : '')}</h1><p class="note">Ascolta la sua ultima parola.</p></div>`;
