@@ -4,11 +4,11 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const IMG = { lupo: 'img/lupo-dipinto.webp', veggente: 'img/veggente-dipinto.webp', guardia: 'img/guardia-dipinto.webp', medium: 'img/medium-dipinto.webp', contadino: 'img/contadino.webp' };
-const ROLE_NAME = { lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
-const ROLE_COL = { lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
+const IMG = { indemoniato: 'img/indemoniato-dipinto.webp', massone: 'img/massone-dipinto.webp', criceto: 'img/criceto-dipinto.webp', mitomane: 'img/mitomane-dipinto.webp', civetta: 'img/civetta-dipinto.webp', lupo: 'img/lupo-dipinto.webp', veggente: 'img/veggente-dipinto.webp', guardia: 'img/guardia-dipinto.webp', medium: 'img/medium-dipinto.webp', contadino: 'img/contadino.webp' };
+const ROLE_NAME = { indemoniato: 'INDEMONIATO', massone: 'MASSONE', criceto: 'CRICETO MANNARO', mitomane: 'MITOMANE', civetta: 'CIVETTA', lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
+const ROLE_COL = { indemoniato: ['#2E0F12', '#C8202A'], massone: ['#2B2414', '#D9B45B'], criceto: ['#3A2810', '#F29A3A'], mitomane: ['#2A1838', '#E07BD0'], civetta: ['#14263A', '#9FC9F0'], lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
 const BOT_NAMES = ['Bruno', 'Carla', 'Dario', 'Elisa', 'Franco', 'Greta', 'Ivo', 'Lina', 'Mauro', 'Nina', 'Otto', 'Paola', 'Rino', 'Tea', 'Ugo'];
-const DEFAULTS = { v: 2, lateGuard: true, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
+const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, v: 2, lateGuard: true, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
 const SAVE_KEY = 'lupus-mancave-host-v1';
 
 // ---------------- STATO ----------------
@@ -69,7 +69,11 @@ function act(pid, m) {
     case 'seen': if (S.phase === 'reveal') { p.seen = true; changed(); wake(); } break;
     case 'wolfPick': if (S.phase === 'n_lupi' && p.alive && p.role === 'lupo' && validTarget(m.target, x => x.role !== 'lupo')) { nd.wolfPicks[pid] = m.target; changed(); wake(); } break;
     case 'chat': if (S.phase === 'n_lupi' && p.alive && p.role === 'lupo') { const txt = String(m.text || '').trim().slice(0, 200); if (txt) { nd.chat.push({ from: p.name, pid, text: txt }); if (nd.chat.length > 60) nd.chat.shift(); changed(); } } break;
-    case 'seerPick': if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && !nd.seerTarget && validTarget(m.target, x => x.id !== pid)) { nd.seerTarget = m.target; nd.seerResult = P(m.target).role === 'lupo'; changed(); wake(); } break;
+    case 'mitoPick': if (S.phase === 'n_mitomane' && p.alive && p.wasMito && !p.mitoDone && !nd.mitoTarget && validTarget(m.target, x => x.id !== pid)) {
+      const t = P(m.target); nd.mitoTarget = m.target; p.mitoDone = true;
+      p.role = t.role === 'lupo' ? 'lupo' : t.role === 'veggente' ? 'veggente' : 'contadino'; nd.mitoResult = p.role; changed(); wake(); } break;
+    case 'owlPick': if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta' && !nd.owlTarget && validTarget(m.target, x => x.id !== pid)) { nd.owlTarget = m.target; changed(); wake(); } break;
+    case 'seerPick': if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && p.id === (roleAlive('veggente') || {}).id && !nd.seerTarget && validTarget(m.target, x => x.id !== pid)) { nd.seerTarget = m.target; nd.seerResult = P(m.target).role === 'lupo'; changed(); wake(); } break;
     case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => x.id !== pid && x.id !== S.lastGuard)) { nd.guardTarget = m.target; changed(); wake(); } break;
     case 'mediumOk': if (S.phase === 'n_medium' && p.role === 'medium') { nd.mediumOk = true; wake(); } break;
     case 'done': if (((S.phase === 'd_turni' || S.phase === 'd_spareggio') && dd.speaker === pid) || (S.phase === 'd_ultima' && dd.out === pid)) { dd.spoke[pid] = true; changed(); wake(); } break;
@@ -151,21 +155,30 @@ function rolePlan(n, st = S.settings) {
     const wolves = n <= 6 ? 1 : n <= 11 ? 2 : n <= 15 ? 3 : 4;
     const r = Array(wolves).fill('lupo');
     if (n >= 4) r.push('veggente'); if (n >= 6) r.push('guardia'); if (n >= 7) r.push('medium');
-    return { roles: r, note: '' };
+    return addOptional(r, n, st, '');
   }
   // a mano: i lupi devono essere meno della metà, sennò vincono subito
   const maxW = Math.max(1, Math.floor((n - 1) / 2) - 1);
   const wolves = Math.max(1, Math.min(st.mWolves || 1, maxW));
   const r = Array(wolves).fill('lupo');
   [['mSeer', 'veggente'], ['mGuard', 'guardia'], ['mMedium', 'medium']].forEach(([k, role]) => { if (st[k] && r.length < n) r.push(role); });
-  return { roles: r, note: wolves !== st.mWolves ? `Con ${n} giocatori i lupi possono essere al massimo ${maxW}: ne metto ${wolves}.` : '' };
+  return addOptional(r, n, st, wolves !== st.mWolves ? `Con ${n} giocatori i lupi possono essere al massimo ${maxW}: ne metto ${wolves}.` : '');
+}
+// personaggi opzionali (dal gioco vero): prendono il posto di contadini, ne resta sempre almeno uno
+const OPTIONAL = [['optIndemoniato', ['indemoniato']], ['optMassoni', ['massone', 'massone']], ['optCivetta', ['civetta']], ['optMitomane', ['mitomane']], ['optCriceto', ['criceto']]];
+function addOptional(r, n, st, note) {
+  const skipped = [];
+  OPTIONAL.forEach(([k, roles]) => { if (!st[k]) return; if (r.length + roles.length <= n - 1) r.push(...roles); else skipped.push(roles[0]); });
+  if (skipped.length) note += ` Non c'è posto per: ${skipped.join(', ')} (servono più giocatori).`;
+  return { roles: r, note };
 }
 function assignRoles() {
   const n = S.players.length;
   const roles = rolePlan(n).roles;
   while (roles.length < n) roles.push('contadino');
   const sh = shuffle(roles);
-  S.players.forEach((p, i) => { p.role = sh[i]; p.alive = true; p.seen = !!p.bot; });
+  S.players.forEach((p, i) => { p.role = sh[i]; p.alive = true; p.seen = !!p.bot; p.wasMito = p.role === 'mitomane'; p.mitoDone = false; });
+  S.hadMitomane = S.players.some(p => p.wasMito); S.owlPick = null;
   S.night = 0; S.day = 0; S.lastGuard = null; S.lastOut = null; S.winner = null; S.deadTonight = null;
 }
 
@@ -180,7 +193,7 @@ PH.n_inizio = async fid => {
   S.night++; S.nd = { wolfPicks: {}, chat: [], seerTarget: null, seerResult: null, guardTarget: null, mediumOk: false };
   AUDIO.startMusic('notte'); AUDIO.sfx('gufo');
   await say('notte'); if (!live(fid)) return;
-  await sleep(2500); if (live(fid)) goto('n_lupi');
+  await sleep(2500); if (live(fid)) goto(next('n_inizio'));
 };
 
 PH.n_lupi = async fid => {
@@ -192,13 +205,22 @@ PH.n_lupi = async fid => {
   if (!live(fid)) return;
   await say('lupiFine'); if (live(fid)) stacco(next('n_lupi'));
 };
-const NIGHT_ORDER = ['n_lupi', 'n_veggente', 'n_guardia', 'n_medium', 'alba'];
-function next(ph) { let i = NIGHT_ORDER.indexOf(ph) + 1; while (i < NIGHT_ORDER.length - 1) { const r = { n_veggente: 'veggente', n_guardia: 'guardia', n_medium: 'medium' }[NIGHT_ORDER[i]]; if (hasRole(r) && !(S.night === 1 && (r === 'medium' || (r === 'guardia' && (S.settings.lateGuard ?? true))))) break; i++; } return NIGHT_ORDER[i]; }
+const NIGHT_ORDER = ['n_mitomane', 'n_lupi', 'n_veggente', 'n_civetta', 'n_guardia', 'n_medium', 'alba'];
+function next(ph) {
+  let i = NIGHT_ORDER.indexOf(ph) + 1;
+  while (i < NIGHT_ORDER.length - 1) {
+    const r = { n_mitomane: 'mitomane', n_lupi: 'lupo', n_veggente: 'veggente', n_civetta: 'civetta', n_guardia: 'guardia', n_medium: 'medium' }[NIGHT_ORDER[i]];
+    const late = S.night === 1 && (r === 'medium' || (r === 'guardia' && (S.settings.lateGuard ?? true)));
+    const ok = r === 'lupo' || (r === 'mitomane' ? S.night === 2 && S.hadMitomane : hasRole(r));
+    if (ok && !late) break; i++;
+  }
+  return NIGHT_ORDER[i];
+}
 
 async function roleStep(fid, role, key, sec, cond) {
   AUDIO.sfx('gufo');
   await say(key); if (!live(fid)) return false;
-  const actor = roleAlive(role);
+  const actor = role === 'mitomane' ? S.players.find(p => p.alive && p.wasMito && !p.mitoDone) : roleAlive(role);
   if (!actor) { await sleep(10000 + Math.random() * 5000); if (!live(fid)) return false; await say(key + 'Fine'); return live(fid); } // finto: tempo e frasi uguali, nessuno capisce che è morto
   botsRole(fid, role);
   await waitFor(sec, cond, { graceMs: role === 'veggente' ? 4500 : 1500 });
@@ -212,6 +234,8 @@ PH.n_stacco = async fid => {
   setTimeout(() => { if (live(fid) && !paused) AUDIO.sfx('gufo'); }, Math.max(500, gap / 2 - 500));
   await sleep(gap); if (live(fid)) goto(S.nd.after || 'alba');
 };
+PH.n_mitomane = async fid => { if (await roleStep(fid, 'mitomane', 'mitomane', 20, () => !!S.nd.mitoTarget)) stacco(next('n_mitomane')); };
+PH.n_civetta = async fid => { if (await roleStep(fid, 'civetta', 'civetta', 20, () => !!S.nd.owlTarget)) stacco(next('n_civetta')); };
 PH.n_veggente = async fid => { if (await roleStep(fid, 'veggente', 'veggente', 25, () => !!S.nd.seerTarget)) stacco(next('n_veggente')); };
 PH.n_guardia = async fid => { if (await roleStep(fid, 'guardia', 'guardia', 20, () => !!S.nd.guardTarget)) stacco(next('n_guardia')); };
 PH.n_medium = async fid => { if (await roleStep(fid, 'medium', 'medium', 15, () => S.nd.mediumOk)) stacco('alba'); };
@@ -227,9 +251,13 @@ PH.alba = async fid => {
   S.deadTonight = null;
   S.day++;
   await say('alba'); if (!live(fid)) return;
-  if (target && target !== S.nd.guardTarget) {
-    P(target).alive = false; S.deadTonight = target; changed(); AUDIO.sfx('fuoco');
-    await say('morto', { nome: name(target) });
+  const deaths = [];
+  if (target && target !== S.nd.guardTarget && P(target).role !== 'criceto') deaths.push(target);
+  const seen = S.nd.seerTarget && P(S.nd.seerTarget);
+  if (seen && seen.alive && seen.role === 'criceto' && !deaths.includes(seen.id)) deaths.push(seen.id);
+  S.owlPick = S.nd.owlTarget || null;
+  if (deaths.length) {
+    for (const d of deaths) { P(d).alive = false; S.deadTonight = d; changed(); AUDIO.sfx('fuoco'); await say('morto', { nome: name(d) }); if (!live(fid)) return; }
   } else await say(target ? 'salvato' : 'nessunaPreda');
   S.nd.chat = []; // la chat dei lupi si cancella all'alba
   if (!live(fid)) return;
@@ -349,6 +377,9 @@ async function announceTop(fid) {
   else if (dd.top.length === 2) await say('ballottaggio', { a: name(dd.top[0]), b: name(dd.top[1]) });
   else await say('ballottaggioTanti', { lista: listNames(dd.top) });
   dd.bring = {}; dd.broughtLine = null;
+  const owlT = S.owlPick && P(S.owlPick) && P(S.owlPick).alive && !dd.top.includes(S.owlPick) ? S.owlPick : null;
+  S.owlPick = null;
+  if (owlT) { dd.top.push(owlT); dd.owlAdded = owlT; changed(); AUDIO.sfx('gufo'); await say('civettaIndica', { nome: name(owlT) }); if (!live(fid)) return; }
   // se ha preso voti uno solo, può portarsi dietro qualcuno al ballottaggio (se no va da solo ed esce)
   if (dd.top.length === 1) { changed(); if (live(fid)) goto('d_porta'); return; }
   dd.ballot = dd.top.slice(); changed();
@@ -450,13 +481,16 @@ PH.d_ultima = async fid => {
 };
 function checkWin() {
   const w = wolvesAlive().length, o = alive().length - w;
-  if (w === 0) { S.winner = 'villaggio'; goto('fine'); return true; }
-  if (w >= o) { S.winner = 'lupi'; goto('fine'); return true; }
+  let win = w === 0 ? 'villaggio' : w >= o ? 'lupi' : null;
+  if (!win) return false;
+  if (alive().some(p => p.role === 'criceto')) win = 'criceto';
+  S.winner = win; goto('fine'); return true;
   return false;
 }
 PH.fine = async fid => {
   AUDIO.setMusicQuiet(false);
-  if (S.winner === 'lupi') { AUDIO.startMusic('notte'); AUDIO.sfx('lupiVincono'); await say('vinconoLupi'); }
+  if (S.winner === 'criceto') { AUDIO.startMusic('giorno'); AUDIO.sfx('festa'); await say('vinceCriceto'); }
+  else if (S.winner === 'lupi') { AUDIO.startMusic('notte'); AUDIO.sfx('lupiVincono'); await say('vinconoLupi'); }
   else { AUDIO.startMusic('giorno'); AUDIO.sfx('festa'); await say('vinceVillaggio'); }
   if (!live(fid)) return;
   await say('carteFinali');
@@ -491,11 +525,13 @@ function botsWolves(fid) {
   }, 1500);
 }
 function botsRole(fid, role) {
-  const p = roleAlive(role); if (!p || !p.bot) return;
+  const p = role === 'mitomane' ? S.players.find(x => x.alive && x.wasMito && !x.mitoDone) : roleAlive(role); if (!p || !p.bot) return;
+  if (role === 'mitomane') return botLater(fid, 3000 + Math.random() * 4000, () => act(p.id, { t: 'mitoPick', target: rnd(alive().filter(x => x.id !== p.id)).id }));
   botLater(fid, 3000 + Math.random() * 4000, () => {
     if (role === 'veggente') { const o = alive().filter(x => x.id !== p.id); act(p.id, { t: 'seerPick', target: rnd(o).id }); }
     if (role === 'guardia') { const o = alive().filter(x => x.id !== p.id && x.id !== S.lastGuard); if (o.length) act(p.id, { t: 'guardPick', target: rnd(o).id }); }
     if (role === 'medium') act(p.id, { t: 'mediumOk' });
+    if (role === 'civetta') { const o = alive().filter(x => x.id !== p.id); act(p.id, { t: 'owlPick', target: rnd(o).id }); }
   });
 }
 function botDone(fid, id) { const p = P(id); if (p && p.bot) botLater(fid, 2500 + Math.random() * 4000, () => act(id, { t: 'done' })); }
@@ -528,7 +564,7 @@ function botsBring(fid) {
 // ---------------- VISTA PER OGNI TELEFONO ----------------
 function viewFor(p) {
   const al = alive().map(x => ({ id: x.id, name: x.name, bot: !!x.bot }));
-  const v = { t: 'state', phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
+  const v = { t: 'state', rules: { lateGuard: S.settings.lateGuard ?? true }, phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
     players: S.players.map(x => ({ id: x.id, name: x.name, alive: x.alive })), timerLeft: S.timer ? Math.max(0, S.timer.left) : null, paused, night: S.night, day: S.day, owl: S.owl };
   const nd = S.nd, dd = S.dd;
   if (S.phase === 'lobby') v.lobby = { names: S.players.map(x => x.name) };
@@ -536,7 +572,10 @@ function viewFor(p) {
     v.wolf = { mates: wolvesAlive().filter(x => x.id !== p.id).map(x => x.name), options: al.filter(x => P(x.id).role !== 'lupo'),
       myPick: nd.wolfPicks[p.id] || null, picks: Object.entries(nd.wolfPicks).filter(([k]) => k !== p.id).map(([k, t]) => ({ who: name(k), target: t })), chat: nd.chat.map(c => ({ from: c.from, me: c.pid === p.id, text: c.text })) };
   }
-  if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente') v.seer = { options: al.filter(x => x.id !== p.id), target: nd.seerTarget, result: nd.seerTarget ? nd.seerResult : null, targetName: nd.seerTarget ? name(nd.seerTarget) : null };
+  if (p.role === 'massone') v.me.mates = S.players.filter(x => x.role === 'massone' && x.id !== p.id).map(x => x.name);
+  if (S.phase === 'n_mitomane' && p.alive && p.wasMito && (!p.mitoDone || nd.mitoTarget)) v.mito = { options: al.filter(x => x.id !== p.id), target: nd.mitoTarget, targetName: nd.mitoTarget ? name(nd.mitoTarget) : null, result: nd.mitoResult || null };
+  if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta') v.owl = { options: al.filter(x => x.id !== p.id), target: nd.owlTarget, targetName: nd.owlTarget ? name(nd.owlTarget) : null };
+  if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && p.id === (roleAlive('veggente') || {}).id) v.seer = { options: al.filter(x => x.id !== p.id), target: nd.seerTarget, result: nd.seerTarget ? nd.seerResult : null, targetName: nd.seerTarget ? name(nd.seerTarget) : null };
   if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia') v.guard = { options: al.filter(x => x.id !== p.id && x.id !== S.lastGuard), target: nd.guardTarget, last: S.lastGuard ? name(S.lastGuard) : null };
   if (S.phase === 'n_medium' && p.alive && p.role === 'medium') v.medium = S.lastOut ? { name: name(S.lastOut.id), wolf: S.lastOut.wolf, used: !!S.nd.mediumOk } : { none: true };
   if (dd) {
@@ -566,7 +605,7 @@ function broadcastTimer() { if (!net) return; for (const [, c] of connOf) net.se
 function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); $('stage').style.transform = `scale(${s})`; }
 addEventListener('resize', fit); fit();
 
-const NIGHT_PH = ['lobby', 'reveal', 'n_inizio', 'n_stacco', 'n_lupi', 'n_veggente', 'n_guardia', 'n_medium'];
+const NIGHT_PH = ['lobby', 'reveal', 'n_inizio', 'n_stacco', 'n_mitomane', 'n_civetta', 'n_lupi', 'n_veggente', 'n_guardia', 'n_medium'];
 function isNight() { return NIGHT_PH.includes(S.phase) || (S.phase === 'fine' && S.winner === 'lupi'); }
 function fmt(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
@@ -577,7 +616,7 @@ function headerInfo() {
     lobby: ['LUPUS', 'IN ATTESA DEI GIOCATORI', '#F29A3A', '#1A1205'], reveal: ['LE CARTE', 'GUARDATE IL VOSTRO RUOLO' + t, '#F29A3A', '#1A1205'],
     n_inizio: [N, 'BENDE GIÙ', '#F29A3A', '#1A1205'], n_stacco: [N, 'IL VILLAGGIO DORME', '#2A3A6E', '#F4E9C8'], n_lupi: [N, 'I LUPI STANNO SCEGLIENDO' + t, '#F29A3A', '#1A1205'],
     n_veggente: [N, 'LA VEGGENTE GUARDA' + t, '#B58CFF', '#1A0F30'], n_guardia: [N, 'LA GUARDIA PROTEGGE' + t, '#5EA2FF', '#0A1630'],
-    n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
+    n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], n_mitomane: [N, 'IL MITOMANE SCEGLIE' + t, '#E07BD0', '#2A1838'], n_civetta: [N, 'LA CIVETTA INDICA' + t, '#9FC9F0', '#14263A'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
     d_turni: [G, 'SOSPETTI E VOTO A TURNO', '#F2C14A', '#1A1205'], d_discussione: [G, 'DISCUSSIONE' + t, '#F2C14A', '#1A1205'],
     d_voto: [G, 'VOTO SEGRETO' + t, '#3FA66B', '#FFFFFF'], d_lettura: [G, 'ECCO I VOTI', '#E2552B', '#FFFFFF'],
     d_spareggio: [G, 'SPAREGGIO' + t, '#E2552B', '#FFFFFF'], d_porta: [G, 'BALLOTTAGGIO' + t, '#D7262B', '#FFFFFF'], d_faccia: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'],
@@ -660,7 +699,7 @@ function computeLayout() {
 function votesTxt(id, src) {
   const dd = S.dd, list = ((src || dd.voters || {})[id] || []).map(name);
   const n = list.length || dd.shown[id] || 0;
-  const who = list.length > 3 ? list.slice(0, 3).join(', ') + ' +' + (list.length - 3) : list.join(', ');
+  const who = list.join(', '); // tutti i nomi, senza tagli
   return n + (n === 1 ? ' voto' : ' voti') + (who ? ' · ' + who : '');
 }
 function houseState(id) {
@@ -724,6 +763,11 @@ function renderHouses() {
   });
   if (h !== housesKey) { $('houses').innerHTML = h; housesKey = h; }
 }
+function wrapNames(txt, max) {
+  const out = []; let cur = '';
+  txt.split(', ').forEach((n, i, a) => { const piece = n + (i < a.length - 1 ? ',' : ''); if (cur && (cur + ' ' + piece).length > max) { out.push(cur); cur = piece; } else cur = cur ? cur + ' ' + piece : piece; });
+  if (cur) out.push(cur); return out;
+}
 function renderBadges() {
   if (S.phase === 'lobby' || S.phase === 'fine') { $('badges').innerHTML = ''; return; }
   computeLayout();
@@ -731,19 +775,23 @@ function renderBadges() {
   const items = [];
   layout.forEach(({ id, x, y, s }) => {
     const st = houseState(id); if (!st.badge) return;
-    const fs = big ? 21 : 16, w = st.badge[0].length * fs * 0.56 + 22;
+    const fs = big ? 21 : 16, parts = st.badge[0].split(' · '), isVote = /\d+ vot[oi]$/.test(parts[0]) || parts[0] === 'SOSPETTATO';
+    const head = isVote ? parts[0] : st.badge[0], names = isVote ? parts.slice(1).join(' · ') : '';
+    // le "nuvolette" coi nomi vanno su più righe se sono tanti, e hanno la punta verso la casa
+    const lines = names ? wrapNames(names, 22) : [];
+    const w = Math.max(head.length * fs * 0.6, ...lines.map(l => l.length * 15 * 0.56)) + 26;
+    const hgt = 30 + lines.length * 19;
     const cx = Math.max(w / 2 + 6, Math.min(1274 - w / 2, x));
-    items.push({ x: cx, w, top: Math.round(y - 175 * s - 16), fs, b: st.badge });
+    items.push({ x: cx, hx: x, w, hgt, top: Math.round(y - 175 * s - 22 - lines.length * 19), fs, b: st.badge, head, lines });
   });
-  // se due etichette si toccano, quella dopo sale di una riga
   items.sort((a, b) => a.x - b.x);
   const placed = [];
   items.forEach(it => {
     let guard = 0;
-    while (guard++ < 4 && placed.some(q => Math.abs(q.x - it.x) < (q.w + it.w) / 2 + 4 && Math.abs(q.top - it.top) < 30)) it.top -= 32;
+    while (guard++ < 5 && placed.some(q => Math.abs(q.x - it.x) < (q.w + it.w) / 2 + 4 && it.top < q.top + q.hgt + 4 && q.top < it.top + it.hgt + 4)) it.top -= 30;
     placed.push(it);
   });
-  const h = placed.map(it => `<span class="badge" style="left:${Math.round(it.x)}px;top:${it.top}px;background:${it.b[1]};color:${it.b[2]};font-size:${it.fs}px">${esc(it.b[0])}</span>`).join('');
+  const h = placed.map(it => `<span class="badge${it.lines.length ? ' vote' : ''}" style="left:${Math.round(it.x)}px;top:${it.top}px;background:${it.b[1]};color:${it.b[2]};font-size:${it.fs}px;--tail:${Math.round(it.hx - it.x)}px;--bg:${it.b[1]}">${esc(it.head)}${it.lines.map(l => `<small>${esc(l)}</small>`).join('')}</span>`).join('');
   if ($('badges').innerHTML !== h) $('badges').innerHTML = h;
 }
 function renderChars() {
@@ -755,8 +803,10 @@ function renderChars() {
   }
   if (S.phase === 'n_veggente') c.push({ img: IMG.veggente, x: 560, y: 250, w: 170, h: 280, z: 600, g: glow('rgba(180,110,255,.7)') });
   if (S.phase === 'n_guardia') c.push({ img: IMG.guardia, x: 548, y: 250, w: 190, h: 280, z: 600, g: glow('rgba(94,162,255,.65)') });
+  if (S.phase === 'n_mitomane') c.push({ img: IMG.mitomane, x: 565, y: 245, w: 150, h: 290, z: 600, g: glow('rgba(224,123,208,.6)') });
+  if (S.phase === 'n_civetta') c.push({ img: IMG.civetta, x: 575, y: 240, w: 130, h: 300, z: 600, g: glow('rgba(159,201,240,.6)') });
   if (S.phase === 'n_medium') c.push({ img: IMG.medium, x: 560, y: 250, w: 170, h: 280, z: 600, g: glow('rgba(79,209,197,.65)') });
-  const h = c.map(o => `<div class="char" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;z-index:${o.z}"><div class="aura" style="background:${o.g}"></div><img src="${o.img}" style="width:${o.w}px;height:${o.h}px" alt=""></div>`).join('');
+  const h = c.map(o => `<div class="char" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;z-index:${o.z}"><div class="aura" style="background:${o.g}"></div><img src="${o.img}" style="width:${o.w}px;height:${o.h}px;object-fit:contain" alt=""></div>`).join('');
   if ($('chars').dataset.k !== S.phase) { $('chars').innerHTML = h; $('chars').dataset.k = S.phase; }
 }
 function renderCenter() {
@@ -779,7 +829,7 @@ function renderCenter() {
     const n = S.players.length, cols = n <= 8 ? n : Math.ceil(n / 2), rows = Math.ceil(n / cols);
     const cw = Math.min(118, Math.floor((1120 - 10 * (cols - 1)) / cols)), ch = rows === 1 ? 200 : 168, ih = rows === 1 ? 110 : 84;
     const top = rows === 1 ? 290 : 225;
-    h = `<div class="endTitle" style="top:${rows === 1 ? 150 : 110}px;color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : 'VINCE IL VILLAGGIO'}</div><div class="cards" style="top:${top}px;grid-template-columns:repeat(${cols},${cw}px)">` +
+    h = `<div class="endTitle" style="top:${rows === 1 ? 150 : 110}px;color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : S.winner === 'criceto' ? 'VINCE IL CRICETO MANNARO' : 'VINCE IL VILLAGGIO'}</div><div class="cards" style="top:${top}px;grid-template-columns:repeat(${cols},${cw}px)">` +
       S.players.map(p => `<div class="card" style="width:${cw}px;height:${ch}px;background:${ROLE_COL[p.role][0]};border-color:${ROLE_COL[p.role][1]};opacity:${p.alive ? 1 : .55}"><img src="${IMG[p.role]}" style="height:${ih}px" alt=""><b style="font-size:${cw < 100 ? 11 : 13}px">${ROLE_NAME[p.role]}</b><span>${esc(p.name)}</span></div>`).join('') + `</div>`;
   }
   if ($('center').dataset.k !== key) {
@@ -828,29 +878,29 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
-  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
 function rolesUi() {
   const lobby = S.phase === 'lobby';
-  ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost', 'sLateGuard'].forEach(id => $(id).disabled = !lobby);
+  ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost', 'sLateGuard', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => $(id).disabled = !lobby);
   $('sRolesBox').classList.toggle('off', !$('sRolesManual').checked);
   const n = S.players.filter(p => !p.bot).length + ($('sTest').checked ? (parseInt($('sBots').value, 10) || 0) : 0);
-  const st = { rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
+  const st = { optIndemoniato: $('oIndemoniato').checked, optMassoni: $('oMassoni').checked, optCivetta: $('oCivetta').checked, optMitomane: $('oMitomane').checked, optCriceto: $('oCriceto').checked, rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
   if (!lobby) { $('sRolesMsg').textContent = 'I ruoli si scelgono solo prima di iniziare: premi "Nuova partita" per tornare alla stanza d\'attesa.'; return; }
   if (n < 4) { $('sRolesMsg').textContent = 'Con almeno 4 giocatori ti dico come vengono i ruoli.'; return; }
   const plan = rolePlan(n, st), c = r => plan.roles.filter(x => x === r).length;
-  $('sRolesMsg').textContent = `Con ${n} giocatori: ${c('lupo')} lupi, ${['veggente', 'guardia', 'medium'].filter(c).join(', ') || 'nessun ruolo speciale'}, ${n - plan.roles.length} contadini. ${plan.note}`;
+  $('sRolesMsg').textContent = `Con ${n} giocatori: ${c('lupo')} lupi, ${['veggente', 'guardia', 'medium', 'indemoniato', 'civetta', 'mitomane', 'criceto'].filter(c).concat(c('massone') ? ['2 massoni'] : []).join(', ') || 'nessun ruolo speciale'}, ${n - plan.roles.length} contadini. ${plan.note}`;
 }
-['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
+['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
 $('sElTest').onclick = async () => {
   AUDIO.init(); AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim());
   $('sElMsg').textContent = 'Provo…';

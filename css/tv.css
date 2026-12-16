@@ -104,3 +104,10 @@ body.mouse #controls{opacity:1}
 #votelog div{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 14px;margin-top:4px}
 #votelog span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #votelog i{color:#E2552B;font-style:normal;font-weight:800}
+
+#settings label.row span{font-size:14px;line-height:1.35}
+#settings label.row b{color:#F2C14A}
+
+.badge.vote{display:flex;flex-direction:column;align-items:center;border-radius:14px;padding:5px 12px 6px;line-height:1.15;border:2px solid rgba(255,255,255,.85)}
+.badge.vote small{font-size:15px;font-weight:700;opacity:.95}
+.badge.vote::after{content:'';position:absolute;left:calc(50% + var(--tail, 0px) - 9px);bottom:-10px;border:9px solid transparent;border-bottom:0;border-top:10px solid var(--bg)}

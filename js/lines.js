@@ -83,6 +83,12 @@ window.LINES = {
     "{a} e {b} sono i più votati. Si va al ballottaggio!",
     "Ballottaggio tra {a} e {b}. Il villaggio deciderà chi dei due se ne va."
   ],
+  mitomane: ["Mitomane, togliti la benda. Indica chi vuoi imitare: prenderai il suo ruolo, se ne vale la pena."],
+  mitomaneFine: ["Mitomane, ora sai chi sei. Rimettiti la benda."],
+  civetta: ["Civetta, apri gli occhi. Indica chi domani dovrà per forza finire al ballottaggio."],
+  civettaFine: ["Civetta, rimettiti la benda."],
+  civettaIndica: ["La civetta stanotte ha indicato {nome}: anche lui va dritto al ballottaggio."],
+  vinceCriceto: ["Sorpresa! Il criceto mannaro è ancora vivo: vince lui, e tutti gli altri perdono!"],
   ballottaggioUno: ["Solo {a} ha preso voti. Può portarsi dietro qualcuno al ballottaggio, oppure affrontare il villaggio da solo."],
   ballottaggioTanti: ["Al ballottaggio vanno {lista}."],
   spareggio: [

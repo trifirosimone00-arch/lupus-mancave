@@ -5,11 +5,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const room = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
 const KEY = 'lupus-mancave-player-' + room;
 const ROLE = {
-  lupo: { img: 'img/lupo-dipinto.webp', name: 'LUPO', col: '#E2552B', bg: '#3A1414', team: 'SQUADRA: LUPI', desc: 'Di notte, con il tuo branco, scegli chi eliminare. Di giorno fingi di essere un innocente.' },
-  veggente: { img: 'img/veggente-dipinto.webp', name: 'VEGGENTE', col: '#B58CFF', bg: '#2A1B4A', team: 'SQUADRA: VILLAGGIO', desc: 'Ogni notte scegli un giocatore e scopri se è un lupo. Se ti scoprono, sei il primo bersaglio.' },
-  guardia: { img: 'img/guardia-dipinto.webp', name: 'GUARDIA', col: '#5EA2FF', bg: '#13284A', team: 'SQUADRA: VILLAGGIO', desc: 'Ogni notte proteggi una persona dai lupi. Non te stesso, e non la stessa persona due notti di fila.' },
-  medium: { img: 'img/medium-dipinto.webp', name: 'MEDIUM', col: '#4FD1C5', bg: '#0F3335', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte gli spiriti ti dicono se l'ultimo cacciato col voto era un lupo." },
-  contadino: { img: 'img/contadino.webp', name: 'CONTADINO', col: '#E0B455', bg: '#3A2A12', team: 'SQUADRA: VILLAGGIO', desc: 'Nessun potere: solo la tua voce e il tuo voto. Smaschera i lupi!' }
+  lupo: { img: 'img/lupo-dipinto.webp', name: 'LUPO', col: '#E2552B', bg: '#3A1414', team: 'SQUADRA: LUPI', desc: 'Ogni notte, dalla prima, ti svegli col branco e in chat scegliete chi eliminare: dovete toccare tutti lo stesso nome. Di giorno fingi di essere innocente.' },
+  veggente: { img: 'img/veggente-dipinto.webp', name: 'VEGGENTE', col: '#B58CFF', bg: '#2A1B4A', team: 'SQUADRA: VILLAGGIO', desc: 'Ogni notte, dalla prima, scegli un giocatore e scopri se è un lupo. Se ti scoprono, sei il primo bersaglio.' },
+  guardia: { img: 'img/guardia-dipinto.webp', name: 'GUARDIA', col: '#5EA2FF', bg: '#13284A', team: 'SQUADRA: VILLAGGIO', desc: g => `Ogni notte, ${g ? 'dalla seconda' : 'dalla prima'}, proteggi una persona dai lupi. Non te stesso, e non la stessa persona due notti di fila.` },
+  medium: { img: 'img/medium-dipinto.webp', name: 'MEDIUM', col: '#4FD1C5', bg: '#0F3335', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte, dalla seconda, scopri se l'ultimo cacciato col voto era un lupo." },
+  contadino: { img: 'img/contadino.webp', name: 'CONTADINO', col: '#E0B455', bg: '#3A2A12', team: 'SQUADRA: VILLAGGIO', desc: 'Nessun potere: solo la tua voce e il tuo voto. Smaschera i lupi!' },
+  indemoniato: { img: 'img/indemoniato-dipinto.webp', name: 'INDEMONIATO', col: '#C8202A', bg: '#2E0F12', team: 'TIFI PER I LUPI', desc: "Sei umano, ma vinci se vincono i lupi. Non sai chi sono e loro non sanno chi sei tu. Per la veggente risulti innocente. Di notte non fai niente: aiuta i lupi di giorno." },
+  massone: { img: 'img/massone-dipinto.webp', name: 'MASSONE', col: '#D9B45B', bg: '#2B2414', team: 'SQUADRA: VILLAGGIO', desc: "Siete due massoni e vi conoscete fin dall'inizio: di lui puoi fidarti. Di notte non fate niente." },
+  criceto: { img: 'img/criceto-dipinto.webp', name: 'CRICETO MANNARO', col: '#F29A3A', bg: '#3A2810', team: 'GIOCHI DA SOLO', desc: "I lupi non possono ucciderti, ma se la veggente ti guarda muori. Se arrivi vivo a fine partita vinci solo tu. Di notte non fai niente." },
+  mitomane: { img: 'img/mitomane-dipinto.webp', name: 'MITOMANE', col: '#E07BD0', bg: '#2A1838', team: 'SQUADRA: ?', desc: "La seconda notte scegli qualcuno da imitare: se è un lupo diventi lupo, se è la veggente diventi veggente, altrimenti diventi contadino." },
+  civetta: { img: 'img/civetta-dipinto.webp', name: 'CIVETTA', col: '#9FC9F0', bg: '#14263A', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte, dalla prima, indichi una persona: il giorno dopo finisce per forza al ballottaggio, oltre ai più votati." }
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
@@ -52,7 +57,7 @@ function cardHtml(role, on) {
   const r = ROLE[role];
   return `<div class="cardwrap"><div class="flip ${on ? 'on' : ''}" id="flip">
     <div class="face back"><img src="img/luna-carta.webp" alt=""><div class="lab"><b>LUPUS</b><span>DELLA MANCAVE</span></div></div>
-    <div class="face front" style="background:${r.bg};border-color:${r.col}"><img src="${r.img}" alt=""><b>${r.name}</b><p>${esc(r.desc)}</p><small style="color:${r.col}">${r.team}</small></div>
+    <div class="face front" style="background:${r.bg};border-color:${r.col}"><img src="${r.img}" alt=""><b>${r.name}</b><p>${esc(typeof r.desc === 'function' ? r.desc(st && st.rules ? st.rules.lateGuard : true) : r.desc)}${st && st.me && st.me.mates && st.me.mates.length ? '<br><b style="font-size:16px;color:' + r.col + '">L\'altro massone è ' + esc(st.me.mates.join(', ')) + '</b>' : ''}</p><small style="color:${r.col}">${r.team}</small></div>
   </div></div>`;
 }
 function phaseTitle(s) { return s.phase.startsWith('n_') || s.phase === 'reveal' ? 'NOTTE ' + (s.night || 1) : s.phase === 'fine' ? 'FINE' : 'GIORNO ' + s.day; }
@@ -73,8 +78,8 @@ function render() {
   if (ph === 'late') h = `<div class="center"><img src="img/gufo-v3.webp" style="height:140px" alt=""><h2>Partita in corso</h2><p class="note">Aspetta la prossima: quando torna la stanza, ricarica questa pagina.</p></div>`;
   else if (ph === 'lobby') h = `${top('LUPUS', 'IN ATTESA')}<div class="center"><img src="img/gufo-v3.webp" style="height:150px" alt=""><h2>Ciao ${esc(m.name)}!</h2><p class="note">Sei dentro. Aspetta che inizi la partita.</p><p class="muted">${esc((s.lobby?.names || []).join(' · '))}</p></div>`;
   else if (ph === 'fine') {
-    const win = s.end.winner === 'lupi';
-    h = `${top('FINE', win ? 'VINCONO I LUPI' : 'VINCE IL VILLAGGIO', win ? '#C8202A' : '#F2C14A', win ? '#fff' : '#1A1205')}<div class="center"><h2>${win ? 'I lupi hanno vinto' : 'Il villaggio ha vinto'}</h2>
+    const win = s.end.winner === 'lupi', cri = s.end.winner === 'criceto';
+    h = `${top('FINE', win ? 'VINCONO I LUPI' : cri ? 'VINCE IL CRICETO' : 'VINCE IL VILLAGGIO', win ? '#C8202A' : '#F2C14A', win ? '#fff' : '#1A1205')}<div class="center"><h2>${win ? 'I lupi hanno vinto' : cri ? 'Il criceto mannaro ha fregato tutti' : 'Il villaggio ha vinto'}</h2>
       <div class="roles">${s.end.roles.map(r => `<div style="opacity:${r.alive ? 1 : .55}"><span>${esc(r.name)}</span><b style="color:${ROLE[r.role].col}">${ROLE[r.role].name}</b></div>`).join('')}</div></div>`;
   }
   else if (s.gvote) h = voteScreen(s, s.gvote.options, s.gvote.mine, 'gvote', 'Fantasma, chi voti?', 'Sei morto, ma il tuo voto conta ancora. Non parlare!', 'VOTO DEI FANTASMI', '#5A6AA8', '#fff');
@@ -92,6 +97,16 @@ function render() {
       <div class="muted" style="font-weight:700;letter-spacing:1px">CHI ELIMINATE STANOTTE?</div>
       <div class="grid3">${w.options.map(o => { const by = w.picks.filter(p => p.target === o.id).map(p => p.who); const on = (wsel || w.myPick) === o.id; return `<button class="opt ${on ? 'sel' : ''}" data-wolf="${esc(o.id)}">${esc(o.name)}<small>${esc(by.length ? by.join(', ') + (w.myPick === o.id ? ' + tu' : '') : (w.myPick === o.id ? 'tu' : ''))}</small></button>`; }).join('')}</div>
       ${wsel && wsel !== w.myPick ? `<button class="btn red" id="wolfOk">Conferma: ${esc((w.options.find(o => o.id === wsel) || {}).name)}</button>` : `<p class="muted" style="text-align:center;margin:0">${w.myPick ? 'Hai confermato ' + esc((w.options.find(o => o.id === w.myPick) || {}).name) + '. Se non scegliete tutti lo stesso, stanotte non muore nessuno.' : 'Tocca un nome e poi conferma. Se non scegliete tutti lo stesso, stanotte non muore nessuno.'}</p>`}`;
+  }
+  else if (s.mito) {
+    const v = s.mito;
+    if (v.target) h = `${top(phaseTitle(s), 'MITOMANE', '#E07BD0', '#2A1838')}<div class="center"><img src="${ROLE[v.result].img}" style="height:170px" alt=""><p class="note">Hai imitato ${esc(v.targetName)}…</p><div class="result" style="background:rgba(224,123,208,.2);border:2px solid #E07BD0">Ora sei: ${ROLE[v.result].name}</div><p class="muted">${v.result === 'lupo' ? 'Dalla prossima notte ti svegli col branco.' : v.result === 'veggente' ? 'Ora hai anche tu il potere della veggente.' : 'Sei un semplice contadino.'} Rimetti la benda quando te lo dice il gufo.</p></div>`;
+    else h = `${top(phaseTitle(s), 'MITOMANE', '#E07BD0', '#2A1838')}<h2>Chi vuoi imitare?</h2><p class="note">Se è un lupo diventi lupo, se è la veggente diventi veggente, altrimenti contadino.</p>${optList(v.options)}<div class="bottom"><button class="btn" id="mitoOk" ${sel ? '' : 'disabled'}>Imita</button></div>`;
+  }
+  else if (s.owl) {
+    const v = s.owl;
+    if (v.target) h = `${top(phaseTitle(s), 'CIVETTA', '#9FC9F0', '#14263A')}<div class="center"><img src="img/civetta-dipinto.webp" style="height:170px" alt=""><h2>Domani ${esc(v.targetName)} va al ballottaggio</h2><p class="muted">Rimetti la benda quando te lo dice il gufo.</p></div>`;
+    else h = `${top(phaseTitle(s), 'CIVETTA', '#9FC9F0', '#14263A')}<h2>Chi mandi al ballottaggio?</h2><p class="note">Domani questa persona finirà per forza al ballottaggio, oltre ai più votati.</p>${optList(v.options)}<div class="bottom"><button class="btn" id="owlOk" ${sel ? '' : 'disabled'}>Indica</button></div>`;
   }
   else if (s.seer) {
     const v = s.seer;
@@ -170,6 +185,8 @@ function bind() {
   if (sb) { const go = () => { const t = mi.value.trim(); if (t) { send({ t: 'chat', text: t }); chatDraft = ''; mi.value = ''; } }; sb.onclick = go; mi.onkeydown = e => { if (e.key === 'Enter') go(); }; mi.oninput = () => chatDraft = mi.value; }
   const ch = $('chat'); if (ch) ch.scrollTop = ch.scrollHeight;
   const ok = $('ok'); if (ok) ok.onclick = () => { if (!sel) return; send({ t: st.seer ? 'seerPick' : 'guardPick', target: sel }); };
+  const mo = $('mitoOk'); if (mo) mo.onclick = () => { if (sel) send({ t: 'mitoPick', target: sel }); };
+  const oo = $('owlOk'); if (oo) oo.onclick = () => { if (sel) send({ t: 'owlPick', target: sel }); };
   const mok = $('mok'); if (mok) mok.onclick = () => send({ t: 'mediumOk' });
   const done = $('done'); if (done) done.onclick = () => { send({ t: 'done' }); done.disabled = true; done.textContent = 'Fatto!'; };
   const vb = $('voteB'); if (vb) vb.onclick = () => { if (sel) send({ t: vb.dataset.kind, target: sel }); };
