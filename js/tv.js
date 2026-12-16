@@ -92,7 +92,11 @@ function act(pid, m) {
     // ---- Mancave ----
     case 'senza': if (S.phase === 'n_lupi' && p.alive && p.role === 'lupo' && senzaAvail()) { nd.senza[pid] = !!m.on; changed(); } break;
     case 'wolfDone': if (S.phase === 'n_lupi' && p.alive && p.role === 'lupo') { nd.wolfDone[pid] = true; changed(); wake(); } break;
-    case 'safe': if (S.phase === 'n_lupi' && p.alive && p.role === 'lupo' && mcOpt('cassaforte') && !S.mc.safe.open) {
+    case 'assalto': if (S.phase === 'n_lupi' && p.alive && p.role === 'lupo' && safeAvail() && !nd.assaltoGo) {
+      nd.assalto[pid] = !!m.on;
+      if (wolvesAlive().every(x => nd.assalto[x.id])) { nd.assaltoGo = true; nd.chat.push({ from: 'GUFO', pid: null, text: '🔐 Assalto alla cassaforte! Alzatevi piano e cercate la chiave sui telefoni. Avete solo stanotte.' }); }
+      changed(); wake(); } break;
+    case 'safe': if (S.phase === 'n_lupi' && p.alive && p.role === 'lupo' && mcOpt('cassaforte') && nd.assaltoGo && !S.mc.safe.open) {
       const code = String(m.code || '').replace(/\D/g, '');
       if (code === S.mc.safe.code && safeRoles().includes(m.role)) {
         S.mc.safe.open = true; S.mc.safe.disabled = m.role; S.mc.safe.night = S.night;
@@ -108,6 +112,7 @@ function act(pid, m) {
   }
 }
 function senzaAvail() { return mcOpt('senza') && !S.mc.senza.used && S.night >= 2 && mcOpt('soffiata'); }
+function safeAvail() { return mcOpt('cassaforte') && !S.mc.safe.open && !S.mc.safe.burned; }
 function safeRoles() { return ['veggente', 'guardia', 'medium'].filter(r => S.players.some(x => x.role === r)); }
 function validTarget(id, extra) { const t = P(id); return !!(t && t.alive && (!extra || extra(t))); }
 
@@ -219,7 +224,7 @@ PH.reveal = async fid => {
 };
 
 PH.n_inizio = async fid => {
-  S.night++; S.nd = { wolfPicks: {}, chat: [], seerTarget: null, seerResult: null, guardTarget: null, mediumOk: false, senza: {}, wolfDone: {} };
+  S.night++; S.nd = { wolfPicks: {}, chat: [], seerTarget: null, seerResult: null, guardTarget: null, mediumOk: false, senza: {}, wolfDone: {}, assalto: {}, assaltoGo: false };
   AUDIO.startMusic('notte'); AUDIO.sfx('gufo');
   await say('notte'); if (!live(fid)) return;
   await sleep(2500); if (live(fid)) goto(next('n_inizio'));
@@ -231,13 +236,14 @@ PH.n_lupi = async fid => {
   botsWolves(fid);
   const agreed = () => { const w = wolvesAlive(); if (!w.length) return true; const picks = w.map(x => S.nd.wolfPicks[x.id]); return picks.every(t => t && t === picks[0]); };
   // con la cassaforte i lupi possono alzarsi a cercare la chiave: la notte finisce quando tutti premono "Fatto" (o finisce il tempo)
-  const safeHunt = mcOpt('cassaforte') && !S.mc.safe.open;
-  const cond = safeHunt ? () => agreed() && wolvesAlive().every(x => S.nd.wolfDone[x.id]) : agreed;
+  // assalto alla cassaforte: solo se lo scelgono tutti i lupi, una volta a partita. Quella notte finisce quando tutti premono "Fatto"
+  const cond = () => agreed() && (!S.nd.assaltoGo || wolvesAlive().every(x => S.nd.wolfDone[x.id]));
   let rang = false;
-  const bell = setInterval(() => { if (!live(fid) || S.phase !== 'n_lupi') return clearInterval(bell); if (safeHunt && !rang && S.timer && S.timer.left <= 10000) { rang = true; AUDIO.sfx('campana'); S.nd.back = true; changed(); } }, 250);
+  const bell = setInterval(() => { if (!live(fid) || S.phase !== 'n_lupi') return clearInterval(bell); if (S.nd.assaltoGo && !rang && S.timer && S.timer.left <= 10000) { rang = true; AUDIO.sfx('campana'); S.nd.back = true; changed(); } }, 250);
   await waitFor(S.settings.chatSec, cond, { graceMs: 2500, tick: true });
   clearInterval(bell);
   if (!live(fid)) return;
+  if (S.nd.assaltoGo && !S.mc.safe.open) { S.mc.safe.burned = true; S.mc.safe.night = S.night; } // assalto fallito: la cassaforte si chiude per sempre
   await say('lupiFine'); if (live(fid)) stacco(next('n_lupi'));
 };
 const NIGHT_ORDER = ['n_mitomane', 'n_lupi', 'n_veggente', 'n_civetta', 'n_guardia', 'n_medium', 'alba'];
@@ -642,6 +648,7 @@ PH.fine = async fid => {
   if (!live(fid)) return;
   await say('carteFinali');
   if (live(fid) && MC() && S.mc.senza.used) await sayLine(`Un ultimo segreto: la notte ${S.mc.senza.night} i lupi hanno usato il senza tracce. Quella mattina la soffiata non l'aveva ricevuta nessuno.`);
+  if (live(fid) && MC() && S.mc.safe && S.mc.safe.burned) await sayLine(`E la cassaforte: la notte ${S.mc.safe.night} i lupi hanno tentato l'assalto, ma la chiave non l'hanno trovata.`);
   if (live(fid) && MC() && S.mc.safe && S.mc.safe.open) await sayLine(`E la cassaforte: i lupi l'hanno aperta la notte ${S.mc.safe.night}, e da lì ${ROLE_NAME[S.mc.safe.disabled].toLowerCase()} non aveva più il suo potere.`);
 };
 // chi non ha votato allo scadere: il gufo lo chiama e si aspetta. "Avanti" sul computer fa votare a caso chi manca
@@ -665,6 +672,7 @@ function botsWolves(fid) {
     const t = human ? S.nd.wolfPicks[human.id] : (Object.values(S.nd.wolfPicks)[0] || (opts.length ? rnd(opts).id : null));
     if (t) act(p.id, { t: 'wolfPick', target: t });
     if (MC() && senzaAvail()) { const h = wolvesAlive().find(w => !w.bot); act(p.id, { t: 'senza', on: h ? !!S.nd.senza[h.id] : Math.random() < 0.3 }); }
+    if (MC() && safeAvail() && !S.nd.assaltoGo) { const h = wolvesAlive().find(w => !w.bot); if (!h && S.night >= 2 && Math.random() < 0.15) act(p.id, { t: 'assalto', on: true }); }
     if (MC()) act(p.id, { t: 'wolfDone' });
     if (Math.random() < 0.5) act(p.id, { t: 'chat', text: rnd(['Andiamo su ' + name(t) + '?', 'Per me ' + name(t) + ' è pericoloso', 'Ok, ' + name(t)]) });
   }));
@@ -673,6 +681,8 @@ function botsWolves(fid) {
     if (!live(fid) || S.phase !== 'n_lupi') return clearInterval(iv);
     const human = wolvesAlive().find(w => !w.bot && S.nd.wolfPicks[w.id]);
     if (human) wolvesAlive().filter(w => w.bot).forEach(w => { if (S.nd.wolfPicks[w.id] !== S.nd.wolfPicks[human.id]) act(w.id, { t: 'wolfPick', target: S.nd.wolfPicks[human.id] }); });
+    const ha = wolvesAlive().find(w => !w.bot); if (ha && MC() && safeAvail() && !S.nd.assaltoGo) wolvesAlive().filter(w => w.bot).forEach(w => { if (!!S.nd.assalto[w.id] !== !!S.nd.assalto[ha.id]) act(w.id, { t: 'assalto', on: !!S.nd.assalto[ha.id] }); });
+    if (ha && MC() && S.nd.assaltoGo) wolvesAlive().filter(w => w.bot && !S.nd.wolfDone[w.id]).forEach(w => act(w.id, { t: 'wolfDone' }));
     const hs = wolvesAlive().find(w => !w.bot); if (hs && MC() && senzaAvail()) wolvesAlive().filter(w => w.bot).forEach(w => { if (!!S.nd.senza[w.id] !== !!S.nd.senza[hs.id]) act(w.id, { t: 'senza', on: !!S.nd.senza[hs.id] }); });
   }, 1500);
 }
@@ -723,7 +733,7 @@ function viewFor(p) {
   if (S.mc) {
     const sf = S.mc.safe, nightPh = S.phase.startsWith('n_');
     v.mc = { mayor: mayorId() ? name(mayorId()) : null, iAmMayor: mayorId() === p.id, msgs: S.mc.msgs[p.id] || [],
-      key: sf && !sf.open && sf.holder === p.id && p.alive && nightPh ? sf.code : null, // la chiave si vede solo di notte, sul telefono appoggiato al tavolo
+      key: sf && !sf.open && sf.holder === p.id && p.alive && S.phase === 'n_lupi' && S.nd && S.nd.assaltoGo ? sf.code : null, // la chiave compare solo nella notte dell'assalto, sul telefono appoggiato al tavolo
       lost: p.alive && lostPower(p.role) ? p.role : null };
     const roleOfPh = { n_veggente: 'veggente', n_guardia: 'guardia', n_medium: 'medium' }[S.phase];
     if (roleOfPh && p.alive && p.role === roleOfPh && lostPower(roleOfPh)) v.lost = roleOfPh;
@@ -738,10 +748,11 @@ function viewFor(p) {
       myPick: nd.wolfPicks[p.id] || null, picks: Object.entries(nd.wolfPicks).filter(([k]) => k !== p.id).map(([k, t]) => ({ who: name(k), target: t })), chat: nd.chat.map(c => ({ from: c.from, me: c.pid === p.id, gufo: c.pid === null, text: c.text })) };
     if (S.mc) {
       v.wolf.mc = true; v.wolf.done = !!nd.wolfDone[p.id]; v.wolf.back = !!nd.back;
-      v.wolf.needDone = mcOpt('cassaforte') && !S.mc.safe.open;
+      v.wolf.needDone = !!nd.assaltoGo;
       if (senzaAvail()) v.wolf.senza = { mine: !!nd.senza[p.id], others: wolvesAlive().filter(x => x.id !== p.id && nd.senza[x.id]).map(x => x.name), all: wolvesAlive().length };
       else if (mcOpt('senza') && mcOpt('soffiata') && S.mc.senza.used) v.wolf.senzaUsed = true;
-      if (mcOpt('cassaforte')) v.wolf.safe = { open: S.mc.safe.open, disabled: S.mc.safe.disabled, roles: safeRoles().map(r => ({ id: r, name: ROLE_NAME[r] })) };
+      if (mcOpt('cassaforte')) v.wolf.safe = { open: S.mc.safe.open, burned: !!S.mc.safe.burned, go: !!nd.assaltoGo, disabled: S.mc.safe.disabled, roles: safeRoles().map(r => ({ id: r, name: ROLE_NAME[r] })),
+        assalto: { mine: !!nd.assalto[p.id], others: wolvesAlive().filter(x => x.id !== p.id && nd.assalto[x.id]).map(x => x.name) } };
     }
   }
   if (p.role === 'massone') v.me.mates = S.players.filter(x => x.role === 'massone' && x.id !== p.id).map(x => x.name);

@@ -231,8 +231,10 @@ function wolfExtras(w) {
   let h = '';
   if (w.senza) h += `<button class="opt ${w.senza.mine ? 'sel' : ''}" id="senzaB" style="flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px"><span>👣 Senza tracce stanotte ${w.senza.mine ? '✓' : ''}</span><small style="color:#FFB8A0">${w.senza.others.length ? 'L\'ha scelto anche ' + esc(w.senza.others.join(', ')) + '. ' : ''}Niente soffiata, ma il gufo la annuncia lo stesso. Vale solo se lo scegliete tutti. Una volta a partita.</small></button>`;
   else if (w.senzaUsed) h += '<p class="muted" style="margin:0">👣 Il senza tracce l\'avete già usato.</p>';
-  if (w.safe) h += w.safe.open ? `<p class="muted" style="margin:0">🔓 Cassaforte aperta: ${esc((w.safe.roles.find(r => r.id === w.safe.disabled) || {}).name || '')} non ha più il potere.</p>`
-    : `<div class="box safe"><b>🔐 La cassaforte</b><span class="note" style="margin:0">La chiave è sul telefono di uno del villaggio, sul tavolo. Alzatevi piano, trovatela e scrivete il codice.</span><input id="safeCode" class="codeIn" inputmode="numeric" maxlength="4" placeholder="Codice" value="${esc(safeDraft)}"><div class="grid3">${w.safe.roles.map(r => `<button class="opt ${safeRole === r.id ? 'sel' : ''}" data-srole="${r.id}">${r.name}</button>`).join('')}</div><button class="btn red" id="safeOk" ${safeRole ? '' : 'disabled'}>${safeRole ? 'Apri e spegni il potere' : 'Scegli chi perde il potere'}</button></div>`;
+  if (w.safe && !w.safe.open && w.safe.burned) h += '<p class="muted" style="margin:0">🔒 L\'assalto è fallito: la cassaforte è chiusa per sempre.</p>';
+  else if (w.safe && !w.safe.open && !w.safe.go) h += `<button class="opt ${w.safe.assalto.mine ? 'sel' : ''}" id="assaltoB" style="flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px"><span>🔐 Assalto alla cassaforte ${w.safe.assalto.mine ? '✓' : ''}</span><small style="color:#FFB8A0">${w.safe.assalto.others.length ? 'L\'ha scelto anche ' + esc(w.safe.assalto.others.join(', ')) + '. ' : ''}Parte se lo scegliete tutti. Una volta sola a partita: se stanotte non trovate la chiave, la cassaforte si chiude per sempre.</small></button>`;
+  else if (w.safe) h += w.safe.open ? `<p class="muted" style="margin:0">🔓 Cassaforte aperta: ${esc((w.safe.roles.find(r => r.id === w.safe.disabled) || {}).name || '')} non ha più il potere.</p>`
+    : `<div class="box safe"><b>🔐 Assalto alla cassaforte!</b><span class="note" style="margin:0">La chiave è sul telefono di uno del villaggio, sul tavolo. Alzatevi piano, trovatela e scrivete il codice.</span><input id="safeCode" class="codeIn" inputmode="numeric" maxlength="4" placeholder="Codice" value="${esc(safeDraft)}"><div class="grid3">${w.safe.roles.map(r => `<button class="opt ${safeRole === r.id ? 'sel' : ''}" data-srole="${r.id}">${r.name}</button>`).join('')}</div><button class="btn red" id="safeOk" ${safeRole ? '' : 'disabled'}>${safeRole ? 'Apri e spegni il potere' : 'Scegli chi perde il potere'}</button></div>`;
   if (w.needDone) h += w.done ? '<p class="muted" style="text-align:center;margin:0">Hai finito: aspetta gli altri lupi…</p>' : '<button class="btn" id="wdone">Fatto, torno al posto</button>';
   return h;
 }
@@ -282,6 +284,7 @@ function bind() {
   const cy = $('candY'); if (cy) cy.onclick = () => send({ t: 'cand', yes: true });
   const cn = $('candN'); if (cn) cn.onclick = () => send({ t: 'cand', yes: false });
   const sz = $('senzaB'); if (sz) sz.onclick = () => send({ t: 'senza', on: !st.wolf.senza.mine });
+  const ab = $('assaltoB'); if (ab) ab.onclick = () => send({ t: 'assalto', on: !st.wolf.safe.assalto.mine });
   const wd = $('wdone'); if (wd) wd.onclick = () => send({ t: 'wolfDone' });
   document.querySelectorAll('[data-srole]').forEach(b => b.onclick = () => { safeRole = b.dataset.srole; render(); });
   const sci = $('safeCode'); if (sci) sci.oninput = () => safeDraft = sci.value;
