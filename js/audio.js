@@ -52,10 +52,15 @@ window.AUDIO = (() => {
   }
   // ---------- voce vera del gufo (ElevenLabs) ----------
   // La chiave resta solo su questo computer (localStorage), non va mai online né ai telefoni.
-  const EL_KEY = 'lupus-el-key', EL_VOICE = 'lupus-el-voice', CACHE = 'gufo-voce-v1';
+  const EL_KEY = 'lupus-el-key', EL_VOICE = 'lupus-el-voice', EL_WORKER = 'lupus-el-worker', CACHE = 'gufo-voce-v1';
+  // indirizzo della "cassaforte" su Cloudflare: la chiave sta lì, nascosta, e funziona da qualsiasi computer
+  const DEFAULT_WORKER = '';
   const el = {
     get key() { try { return localStorage.getItem(EL_KEY) || ''; } catch (e) { return ''; } },
     get voice() { try { return localStorage.getItem(EL_VOICE) || ''; } catch (e) { return ''; } },
+    get worker() { try { return (localStorage.getItem(EL_WORKER) || DEFAULT_WORKER).replace(/\/+$/, ''); } catch (e) { return DEFAULT_WORKER; } },
+    setWorker(u) { try { u ? localStorage.setItem(EL_WORKER, u) : localStorage.removeItem(EL_WORKER); } catch (e) {} },
+    get on() { return !!(this.worker || this.key); },
     set(key, voice) { try { key ? localStorage.setItem(EL_KEY, key) : localStorage.removeItem(EL_KEY); voice ? localStorage.setItem(EL_VOICE, voice) : localStorage.removeItem(EL_VOICE); } catch (e) {} },
     failed: false
   };
@@ -73,6 +78,16 @@ window.AUDIO = (() => {
     return found.voice_id;
   }
   async function ttsBlob(text) {
+    if (el.worker) {
+      const id = 'https://gufo.local/w/' + encodeURIComponent(text);
+      let cache = null;
+      try { cache = await caches.open(CACHE); const hit = await cache.match(id); if (hit) return await hit.blob(); } catch (e) {}
+      const r = await fetch(el.worker, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+      if (!r.ok) throw new Error('cassaforte ' + r.status + ' ' + (await r.text()).slice(0, 120));
+      const blob = await r.blob();
+      try { if (cache) await cache.put(id, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })); } catch (e) {}
+      return blob;
+    }
     const voice = await resolveVoice();
     const id = 'https://gufo.local/' + voice + '/' + encodeURIComponent(text);
     let cache = null;
@@ -87,7 +102,7 @@ window.AUDIO = (() => {
     return blob;
   }
   // prepara una frase in anticipo (es. il nome di chi entra), senza farla sentire
-  function prepare(text) { if (el.key && !el.failed) ttsBlob(text).catch(() => {}); }
+  function prepare(text) { if (el.on && !el.failed) ttsBlob(text).catch(() => {}); }
   async function speakEleven(text, onEnd) {
     speakingCount++; duck(true);
     let done = false;
@@ -110,7 +125,7 @@ window.AUDIO = (() => {
   }
   function speak(text, onEnd) {
     if (muted) { setTimeout(() => onEnd && onEnd(), Math.min(6000, 60 * text.length)); return; }
-    if (el.key && !el.failed) return speakEleven(text, onEnd);
+    if (el.on && !el.failed) return speakEleven(text, onEnd);
     speakBrowser(text, onEnd);
   }
   async function testVoice() {

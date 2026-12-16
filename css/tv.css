@@ -129,3 +129,4 @@ body.mouse #controls{opacity:1}
 #demoPhone .dpLabel{text-align:center;font-family:Cinzel,serif;font-weight:800;font-size:13px;letter-spacing:2px;color:#FFD66B;margin-bottom:6px;text-shadow:0 2px 8px #000}
 #demoPhone .dpBody{width:235px;height:494px;border-radius:34px;background:#05070f;border:5px solid #2b2f45;padding:10px 8px;box-sizing:border-box;overflow:hidden;position:relative}
 #demoPhone iframe{width:390px;height:844px;border:0;transform:scale(.55);transform-origin:0 0;border-radius:22px;background:#0B1230}
+#settings input[type=text],#settings input[type=password]{width:260px;min-height:36px;border-radius:8px;border:1px solid #445;background:#0B1230;color:#F4E9C8;padding:0 8px;font-size:14px}

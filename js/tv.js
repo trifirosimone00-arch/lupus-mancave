@@ -50,7 +50,7 @@ function onMsg(conn, m) {
       if (S.players.some(q => q.name.toLowerCase() === nm.toLowerCase())) { net.send(conn, { t: 'nameTaken' }); return; }
       p = { id: 'p' + Math.random().toString(36).slice(2, 9), name: nm, role: null, alive: true, bot: false };
       (S.phase === 'rules' && S.rulesBackup ? S.rulesBackup : S.players).push(p);
-      if (AUDIO.voiceSettings.key) { sayLobby('Benvenuto nel villaggio, ' + nm + '.'); AUDIO.prepare((LINES.turno || ['{nome}'])[0].split('{nome}').join(nm)); }
+      if (AUDIO.voiceSettings.on) { sayLobby('Benvenuto nel villaggio, ' + nm + '.'); AUDIO.prepare((LINES.turno || ['{nome}'])[0].split('{nome}').join(nm)); }
     }
     p.connected = true; connOf.set(p.id, conn);
     net.send(conn, { t: 'welcome', pid: p.id, name: p.name, room: S.room });
@@ -123,7 +123,7 @@ async function say(key, vars = {}) {
   const fid = FLOW;
   // con la voce vera, le frasi coi nomi usano sempre la stessa versione: così si registrano una volta sola
   const opts = LINES[key] || [key];
-  let line = (AUDIO.voiceSettings.key && Object.keys(vars).length) ? opts[0] : rnd(opts);
+  let line = (AUDIO.voiceSettings.on && Object.keys(vars).length) ? opts[0] : rnd(opts);
   for (const k in vars) line = line.split('{' + k + '}').join(vars[k]);
   return sayLine(line, fid);
 }
@@ -1012,7 +1012,7 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
@@ -1020,7 +1020,7 @@ $('sSave').onclick = () => {
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
   if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
-  AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.failed = false;
+  AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
 function rolesUi() {
@@ -1036,7 +1036,7 @@ function rolesUi() {
 }
 ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
 $('sElTest').onclick = async () => {
-  AUDIO.init(); AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim());
+  AUDIO.init(); AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim());
   $('sElMsg').textContent = 'Provo…';
   try { await AUDIO.testVoice(); $('sElMsg').textContent = '✓ Funziona'; $('sElVoice').value = AUDIO.voiceSettings.voice; }
   catch (e) { $('sElMsg').textContent = '✗ Non va: controlla chiave e nome della voce (' + (e.message || e) + ')'; }
