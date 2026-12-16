@@ -70,7 +70,7 @@ function act(pid, m) {
     case 'seerPick': if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && !nd.seerTarget && validTarget(m.target, x => x.id !== pid)) { nd.seerTarget = m.target; nd.seerResult = P(m.target).role === 'lupo'; changed(); wake(); } break;
     case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => x.id !== pid && x.id !== S.lastGuard)) { nd.guardTarget = m.target; changed(); wake(); } break;
     case 'mediumOk': if (S.phase === 'n_medium' && p.role === 'medium') { nd.mediumOk = true; wake(); } break;
-    case 'done': if ((S.phase === 'd_turni' && dd.speaker === pid) || (S.phase === 'd_ultima' && dd.out === pid)) { dd.spoke[pid] = true; changed(); wake(); } break;
+    case 'done': if (((S.phase === 'd_turni' || S.phase === 'd_spareggio') && dd.speaker === pid) || (S.phase === 'd_ultima' && dd.out === pid)) { dd.spoke[pid] = true; changed(); wake(); } break;
     case 'vote': if (S.phase === 'd_voto' && p.alive && validTarget(m.target, x => x.id !== pid)) { dd.votes[pid] = m.target; changed(); wake(); } break;
     case 'bring': if (S.phase === 'd_porta' && dd.top.includes(pid) && !(pid in dd.bring)) {
       if (m.target === null || validTarget(m.target, x => !dd.top.includes(x.id))) { dd.bring[pid] = m.target; changed(); wake(); } } break;
@@ -263,7 +263,7 @@ PH.d_lettura = async fid => {
   const c = dd.shown, ids = Object.keys(c);
   if (!ids.length) { await say('nessunVoto'); if (live(fid)) goto('n_inizio'); return; }
   const pick = splitTop(c, ids, 2);
-  if (pick.tied.length) { dd.sure = pick.sure; dd.tied = pick.tied; dd.need = pick.need; dd.svotes = {}; dd.sshown = {}; changed(); if (live(fid)) goto('d_spareggio'); return; }
+  if (pick.tied.length) { dd.sure = pick.sure; dd.tied = pick.tied; dd.need = pick.need; dd.svotes = {}; dd.sshown = {}; dd.speaker = null; changed(); if (live(fid)) goto('d_spareggio'); return; }
   dd.top = pick.sure; changed();
   if (live(fid)) announceTop(fid);
 };
@@ -287,6 +287,21 @@ PH.d_spareggio = async fid => {
   const dd = S.dd; dd.svotes = {}; dd.sshown = {};
   await say('spareggio', { lista: listNames(dd.tied), sure: dd.sure.length ? listNames(dd.sure) + (dd.sure.length > 1 ? ' sono già al ballottaggio. ' : ' è già al ballottaggio. ') : '' });
   if (!live(fid)) return;
+  // prima del votino, ognuno di quelli a pari ha 30 secondi per difendersi
+  dd.spoke = {};
+  for (const id of dd.tied) {
+    if (!live(fid)) return;
+    dd.speaker = id; changed();
+    await sayLine(name(id) + ', hai trenta secondi per difenderti.'); if (!live(fid)) return;
+    for (const n of [3, 2, 1]) { S.countdown = n; changed(); AUDIO.sfx('tick'); await sleep(800); if (!live(fid)) return; }
+    S.countdown = 0; AUDIO.sfx('via'); changed();
+    botDone(fid, id);
+    const r = await waitFor(S.settings.spareSec ?? 30, () => dd.spoke[id], { tick: true, graceMs: 200 });
+    if (r === 'abort') return;
+    dd.spoke[id] = true;
+  }
+  dd.speaker = null; changed();
+  await sayLine('Adesso votate: chi va al ballottaggio?'); if (!live(fid)) return;
   botsVote(fid, 'svote');
   await waitFor(S.settings.voteSec, () => alive().every(p => dd.svotes[p.id] || (dd.tied.length === 1)), { tick: true });
   if (!live(fid)) return;
@@ -539,7 +554,8 @@ function houseState(id) {
   if (dd) {
     if (ph === 'd_turni') { if (dd.speaker === id) { spot = true; badge = ['PARLA' + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (dd.spoke[id]) badge = ['✓ ha parlato', 'rgba(20,16,10,.85)', '#F4E9C8']; else dim = true; }
     if (ph === 'd_voto' && p.alive) badge = dd.votes[id] ? ['✓ votato', '#3FA66B', '#fff'] : ['sta votando…', 'rgba(20,16,10,.85)', '#F4E9C8'];
-    if (ph === 'd_spareggio') {
+    if (ph === 'd_spareggio' && dd.speaker) { if (dd.speaker === id) { spot = true; badge = ['SI DIFENDE' + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (dd.tied.includes(id)) { badge = ['SPAREGGIO', '#E2552B', '#fff']; hot = true; } else if (dd.sure.includes(id)) badge = ['BALLOTTAGGIO', '#D7262B', '#fff']; else dim = true; }
+    else if (ph === 'd_spareggio') {
       if (dd.sure.includes(id)) badge = ['BALLOTTAGGIO', '#D7262B', '#fff'];
       else if (dd.tied.includes(id)) { const b = dd.sshown[id] || 0; badge = b ? [b + (b === 1 ? ' voto' : ' voti'), '#F29A3A', '#1A1205'] : ['SPAREGGIO', '#E2552B', '#fff']; hot = true; }
       else if (p.alive) { dim = true; badge = dd.svotes[id] ? ['✓ votato', '#3FA66B', '#fff'] : null; }

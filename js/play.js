@@ -128,6 +128,12 @@ function render() {
   }
   else if (ph === 'd_porta') h = `${top(phaseTitle(s), 'BALLOTTAGGIO', '#D7262B', '#fff')}<div class="center"><h2>${esc((s.ballot || []).join(' e '))} sono al ballottaggio</h2><p class="note">Stanno scegliendo se portarsi dietro qualcuno… magari proprio te.</p></div>`;
   else if (ph === 'd_faccia') { const inB = (s.ballot || []).includes(m.name); h = `${top(phaseTitle(s), 'FACCIA A FACCIA', '#D7262B', '#fff')}<div class="center"><h1>${inB ? 'Difenditi!' : 'Faccia a faccia'}</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">In ballottaggio: ${esc((s.ballot || []).join(', '))}.${inB ? '' : ' Fai le tue domande!'}</p></div>`; }
+  else if (ph === 'd_spareggio' && s.speaker) {
+    if (s.speaker.id === m.id) h = `${top(phaseTitle(s), 'SPAREGGIO', '#E2552B', '#fff')}<div class="center"><span class="muted" style="letter-spacing:1px">TOCCA A TE, ${esc(m.name.toUpperCase())}</span><h1>Difenditi!</h1>
+      <div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">secondi rimasti</span></div><p class="note">Sei a pari per l'ultimo posto del ballottaggio. Convinci tutti a non votarti.</p></div>
+      <div class="bottom"><button class="btn big" id="done" style="background:#F2C14A">Ho finito</button></div>`;
+    else h = `${top(phaseTitle(s), 'SPAREGGIO', '#E2552B', '#fff')}<div class="center"><p class="muted">SI DIFENDE</p><h1>${esc(s.speaker.name)}</h1><p class="note">Ascolta bene: tra poco voti chi va al ballottaggio.</p></div>`;
+  }
   else if (s.svote) h = voteScreen(s, s.svote.options, s.svote.mine, 'svote', 'Spareggio: chi va al ballottaggio?', 'Pareggio per l\'ultimo posto. Si vota solo tra chi è a pari.' + (s.svote.inTie ? " Il tuo nome non c'è: non puoi votarti." : ''), 'SPAREGGIO', '#E2552B', '#fff');
   else if (s.bvote) h = voteScreen(s, s.bvote.options, s.bvote.mine, 'bvote', 'Chi deve uscire?', 'Si vota solo tra chi è in ballottaggio.' + (s.bvote.inBallot ? " Il tuo nome non c'è: non puoi votarti." : ''), 'BALLOTTAGGIO', '#D7262B', '#fff');
   else if (ph === 'd_ultima') {
