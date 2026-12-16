@@ -98,3 +98,9 @@ body.mouse #controls{opacity:1}
 .nota{color:#9AA3C7;font-size:13px}
 #sRolesBox{display:flex;flex-direction:column;gap:6px;padding-left:8px;border-left:2px solid rgba(242,154,58,.4)}
 #sRolesBox.off{opacity:.4;pointer-events:none}
+
+#votelog{position:absolute;left:300px;top:14px;width:640px;box-sizing:border-box;z-index:820;background:rgba(12,10,24,.72);border:1px solid rgba(242,154,58,.45);border-radius:14px;padding:8px 14px;font-size:14px}
+#votelog b{font-family:Cinzel,serif;color:#F2C14A;font-size:14px}
+#votelog div{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 14px;margin-top:4px}
+#votelog span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#votelog i{color:#E2552B;font-style:normal;font-weight:800}

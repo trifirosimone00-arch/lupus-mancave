@@ -73,7 +73,7 @@ function act(pid, m) {
     case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => x.id !== pid && x.id !== S.lastGuard)) { nd.guardTarget = m.target; changed(); wake(); } break;
     case 'mediumOk': if (S.phase === 'n_medium' && p.role === 'medium') { nd.mediumOk = true; wake(); } break;
     case 'done': if (((S.phase === 'd_turni' || S.phase === 'd_spareggio') && dd.speaker === pid) || (S.phase === 'd_ultima' && dd.out === pid)) { dd.spoke[pid] = true; changed(); wake(); } break;
-    case 'vote': if (S.phase === 'd_voto' && p.alive && validTarget(m.target, x => x.id !== pid)) { dd.votes[pid] = m.target; changed(); wake(); } break;
+    case 'vote': if (((S.phase === 'd_voto') || (S.phase === 'd_turni' && dd.voting && dd.speaker === pid && !dd.votes[pid])) && p.alive && validTarget(m.target, x => x.id !== pid)) { dd.votes[pid] = m.target; changed(); wake(); } break;
     case 'bring': if (S.phase === 'd_porta' && dd.top.includes(pid) && !(pid in dd.bring)) {
       if (m.target === null || validTarget(m.target, x => !dd.top.includes(x.id))) { dd.bring[pid] = m.target; changed(); wake(); } } break;
     case 'svote': if (S.phase === 'd_spareggio' && p.alive && dd.tied.includes(m.target) && m.target !== pid) { dd.svotes[pid] = m.target; changed(); wake(); } break;
@@ -231,35 +231,52 @@ PH.alba = async fid => {
   S.nd.chat = []; // la chat dei lupi si cancella all'alba
   if (!live(fid)) return;
   if (checkWin()) return;
-  await sleep(1500); if (live(fid)) goto('d_turni');
+  await sleep(1500); if (live(fid)) goto(S.settings.discussSec > 0 ? 'd_discussione' : 'd_turni');
 };
 
 PH.d_turni = async fid => {
   AUDIO.setMusicQuiet(true);
-  const al = alive(); const start = (S.day * 3) % al.length;
-  const order = al.slice(start).concat(al.slice(0, start)).map(p => p.id);
-  S.dd = { order, speaker: null, spoke: {}, votes: {}, shown: {}, top: [], bring: {}, ballot: [], bvotes: {}, bshown: {}, revote: false, out: null, phaseVotes: null };
+  // il giro parte dal vivo subito dopo l'ultimo morto (come nell'originale), così ogni giorno comincia uno diverso
+  const all = S.players, al = alive();
+  let startIdx = 0;
+  const lastDead = S.deadTonight || (S.lastOut && S.lastOut.id);
+  if (lastDead) { const k = all.findIndex(p => p.id === lastDead); for (let j = 1; j <= all.length; j++) { const q = all[(k + j) % all.length]; if (q.alive) { startIdx = al.indexOf(q); break; } } }
+  else startIdx = (S.day * 3) % al.length;
+  const order = al.slice(startIdx).concat(al.slice(0, startIdx)).map(p => p.id);
+  S.dd = { order, speaker: null, voting: false, spoke: {}, votes: {}, shown: {}, log: [], open: true, top: [], bring: {}, ballot: [], bvotes: {}, bshown: {}, revote: false, out: null };
   await say('turni'); if (!live(fid)) return;
   for (const id of order) {
     if (!live(fid)) return;
     if (!P(id).alive) continue;
-    S.dd.speaker = id; changed();
+    const dd = S.dd;
+    dd.speaker = id; dd.voting = false; changed();
     await say('turno', { nome: name(id) }); if (!live(fid)) return;
     for (const n of [3, 2, 1]) { S.countdown = n; changed(); AUDIO.sfx('tick'); await sleep(800); if (!live(fid)) return; }
     S.countdown = 0; AUDIO.sfx('via'); changed();
     botDone(fid, id);
-    const r = await waitFor(S.settings.turnSec, () => S.dd.spoke[id], { tick: true, graceMs: 200 });
+    const r = await waitFor(S.settings.turnSec, () => dd.spoke[id], { tick: true, graceMs: 200 });
     if (r === 'abort') return;
-    S.dd.spoke[id] = true;
+    dd.spoke[id] = true;
+    // voto aperto, davanti a tutti
+    dd.voting = true; changed();
+    await sayLine(name(id) + ', chi voti?'); if (!live(fid)) return;
+    botOpenVote(fid, id);
+    const rv = await waitFor(S.settings.voteSec, () => dd.votes[id], { tick: true, graceMs: 100 });
+    if (rv === 'abort') return;
+    dd.voting = false;
+    const t = dd.votes[id];
+    if (t) { dd.shown[t] = (dd.shown[t] || 0) + 1; dd.log.push({ from: id, to: t }); changed(); AUDIO.sfx('tamburo'); await sayLine(name(id) + ' vota ' + name(t) + '.'); }
+    else { changed(); await sayLine(name(id) + ' non ha votato.'); }
+    if (!live(fid)) return;
   }
   S.dd.speaker = null;
-  if (live(fid)) goto(S.settings.discussSec > 0 ? 'd_discussione' : 'd_voto');
+  if (live(fid)) goto('d_lettura');
 };
 PH.d_discussione = async fid => {
   AUDIO.setMusicQuiet(true);
   await say('discussione'); if (!live(fid)) return;
   await waitFor(S.settings.discussSec, null, { tick: true });
-  if (live(fid)) goto('d_voto');
+  if (live(fid)) goto('d_turni');
 };
 PH.d_voto = async fid => {
   AUDIO.setMusicQuiet(false);
@@ -271,9 +288,10 @@ PH.d_voto = async fid => {
 };
 PH.d_lettura = async fid => {
   const dd = S.dd;
-  await say('lettura'); if (!live(fid)) return;
-  const entries = shuffle(Object.entries(dd.votes).filter(([v, t]) => P(v).alive && P(t).alive));
-  for (const [, t] of entries) {
+  if (!dd.open) { await say('lettura'); if (!live(fid)) return; }
+  const entries = dd.open ? [] : null;
+  const entries2 = shuffle(Object.entries(dd.votes).filter(([v, t]) => P(v).alive && P(t).alive));
+  for (const [, t] of (entries || entries2)) {
     dd.shown[t] = (dd.shown[t] || 0) + 1; changed(); AUDIO.sfx('tamburo');
     await say('unVoto', { nome: name(t) }); if (!live(fid)) return;
     await sleep(400);
@@ -440,6 +458,17 @@ function botsVote(fid, kind) {
     if (opts.length) act(p.id, { t: kind, target: rnd(opts).id });
   }));
 }
+function botOpenVote(fid, id) {
+  const p = P(id); if (!p || !p.bot) return;
+  botLater(fid, 1500 + Math.random() * 3000, () => {
+    let opts = alive().filter(x => x.id !== id);
+    if (p.role === 'lupo') { const good = opts.filter(x => x.role !== 'lupo'); if (good.length) opts = good; }
+    // a volte si accoda al più votato, come le persone vere
+    const lead = Object.entries(S.dd.shown).sort((a, b) => b[1] - a[1])[0];
+    const t = lead && Math.random() < 0.4 && lead[0] !== id && P(lead[0]).alive ? lead[0] : rnd(opts).id;
+    act(id, { t: 'vote', target: t });
+  });
+}
 function botsBring(fid) {
   S.dd.top.filter(id => P(id).bot).forEach(id => botLater(fid, 2000 + Math.random() * 5000, () => {
     const o = alive().filter(x => !S.dd.top.includes(x.id));
@@ -462,9 +491,10 @@ function viewFor(p) {
   if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia') v.guard = { options: al.filter(x => x.id !== p.id && x.id !== S.lastGuard), target: nd.guardTarget, last: S.lastGuard ? name(S.lastGuard) : null };
   if (S.phase === 'n_medium' && p.alive && p.role === 'medium') v.medium = S.lastOut ? { name: name(S.lastOut.id), wolf: S.lastOut.wolf, used: !!S.nd.mediumOk } : { none: true };
   if (dd) {
-    v.speaker = dd.speaker ? { id: dd.speaker, name: name(dd.speaker) } : null;
+    v.speaker = dd.speaker ? { id: dd.speaker, name: name(dd.speaker) } : null; v.voting = !!dd.voting;
     const idx = dd.order ? dd.order.indexOf(dd.speaker) : -1;
     v.nextSpeaker = idx >= 0 ? (dd.order.slice(idx + 1).map(P).find(x => x && x.alive) || {}).name || null : null;
+    if (S.phase === 'd_turni' && dd.voting && dd.speaker === p.id && p.alive) v.vote = { options: al.filter(x => x.id !== p.id), mine: dd.votes[p.id] || null, open: true };
     if (S.phase === 'd_voto' && p.alive) v.vote = { options: al.filter(x => x.id !== p.id), mine: dd.votes[p.id] || null };
     if (S.phase === 'd_spareggio' && p.alive) v.svote = { options: dd.tied.filter(id => id !== p.id).map(id => ({ id, name: name(id) })), mine: dd.svotes[p.id] || null, inTie: dd.tied.includes(p.id) };
     if (S.phase === 'd_porta' && dd.top.includes(p.id)) v.bring = { other: listNames(dd.top.filter(x => x !== p.id)) || null, options: al.filter(x => !dd.top.includes(x.id)), done: p.id in dd.bring, mine: dd.bring[p.id] ?? null };
@@ -497,7 +527,7 @@ function headerInfo() {
     n_inizio: [N, 'BENDE GIÙ', '#F29A3A', '#1A1205'], n_stacco: [N, 'IL VILLAGGIO DORME', '#2A3A6E', '#F4E9C8'], n_lupi: [N, 'I LUPI STANNO SCEGLIENDO' + t, '#F29A3A', '#1A1205'],
     n_veggente: [N, 'LA VEGGENTE GUARDA' + t, '#B58CFF', '#1A0F30'], n_guardia: [N, 'LA GUARDIA PROTEGGE' + t, '#5EA2FF', '#0A1630'],
     n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
-    d_turni: [G, 'SOSPETTI A TURNO', '#F2C14A', '#1A1205'], d_discussione: [G, 'DISCUSSIONE' + t, '#F2C14A', '#1A1205'],
+    d_turni: [G, 'SOSPETTI E VOTO A TURNO', '#F2C14A', '#1A1205'], d_discussione: [G, 'DISCUSSIONE' + t, '#F2C14A', '#1A1205'],
     d_voto: [G, 'VOTO SEGRETO' + t, '#3FA66B', '#FFFFFF'], d_lettura: [G, 'ECCO I VOTI', '#E2552B', '#FFFFFF'],
     d_spareggio: [G, 'SPAREGGIO' + t, '#E2552B', '#FFFFFF'], d_porta: [G, 'BALLOTTAGGIO' + t, '#D7262B', '#FFFFFF'], d_faccia: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'],
     d_ballvoto: [G, 'BALLOTTAGGIO' + t, '#D7262B', '#FFFFFF'], d_ultima: [G, 'ULTIMA PAROLA' + t, '#D7262B', '#FFFFFF'],
@@ -519,12 +549,24 @@ function render() {
   renderCenter();
   $('countdown').classList.toggle('hidden', !S.countdown);
   if (S.countdown && $('countdown').textContent !== String(S.countdown)) { $('countdown').textContent = S.countdown; $('countdown').style.animation = 'none'; void $('countdown').offsetWidth; $('countdown').style.animation = ''; }
+  renderVoteLog();
   $('sub').classList.toggle('hidden', !S.owl || S.phase === 'lobby');
   $('subText').textContent = S.owl;
   $('sTest').disabled = $('sBots').disabled = S.phase !== 'lobby';
 }
 setInterval(() => { if (S.timer) { const [ti, ba, bb, bf] = headerInfo(); const b = document.querySelector('.h-badge'); if (b) b.textContent = ba; } renderBadges(); }, 250);
 
+// registro dei voti aperti: chi ha votato chi, in alto nel cielo
+const LOG_PH = ['d_turni', 'd_lettura', 'd_spareggio', 'd_porta', 'd_faccia', 'd_ballvoto', 'd_ultima'];
+function renderVoteLog() {
+  let el = $('votelog');
+  if (!el) { el = document.createElement('div'); el.id = 'votelog'; $('stage').appendChild(el); }
+  const log = S.dd && S.dd.log;
+  if (!log || !log.length || !LOG_PH.includes(S.phase)) { el.innerHTML = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
+  const h = '<b>Voti di oggi</b><div>' + log.map(x => `<span>${esc(name(x.from))} <i>→</i> ${esc(name(x.to))}</span>`).join('') + '</div>';
+  if (el.innerHTML !== h) el.innerHTML = h;
+}
 function renderFx(night) {
   let h = '';
   if (S.phase === 'fine' && S.winner === 'lupi') {
@@ -570,7 +612,7 @@ function houseState(id) {
   let badge = null, hot = false, spot = false, dim = false;
   if (ph === 'reveal' && p.seen) badge = ['✓ ha visto', 'rgba(20,16,10,.85)', '#F4E9C8'];
   if (dd) {
-    if (ph === 'd_turni') { if (dd.speaker === id) { spot = true; badge = ['PARLA' + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (dd.spoke[id]) badge = ['✓ ha parlato', 'rgba(20,16,10,.85)', '#F4E9C8']; else dim = true; }
+    if (ph === 'd_turni') { const v = dd.shown[id] || 0; if (dd.speaker === id) { spot = true; badge = [(dd.voting ? 'STA VOTANDO' : 'PARLA') + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (v) badge = [v + (v === 1 ? ' voto' : ' voti'), '#F29A3A', '#1A1205']; else if (!dd.spoke[id]) dim = true; }
     if (ph === 'd_voto' && p.alive) badge = dd.votes[id] ? ['✓ votato', '#3FA66B', '#fff'] : ['sta votando…', 'rgba(20,16,10,.85)', '#F4E9C8'];
     if (ph === 'd_spareggio' && dd.speaker) { if (dd.speaker === id) { spot = true; badge = ['SI DIFENDE' + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (dd.tied.includes(id)) { badge = ['SPAREGGIO', '#E2552B', '#fff']; hot = true; } else if (dd.sure.includes(id)) badge = ['BALLOTTAGGIO', '#D7262B', '#fff']; else dim = true; }
     else if (ph === 'd_spareggio') {

@@ -111,6 +111,8 @@ function render() {
   }
   else if (ph.startsWith('n_')) h = `<div class="sleepBg"></div>${top(phaseTitle(s), 'NOTTE', '#2A3A6E', '#F4E9C8')}<div class="center sleep"><h1>Benda giù</h1><p class="note">Dormi… e speriamo di vederti all'alba.</p></div>${cardLink()}`;
   else if (ph === 'alba') h = `${top(phaseTitle(s), "L'ALBA", '#F2C14A')}<div class="center"><h2>È l'alba!</h2><p class="note">Toglietevi le bende e guardate la TV.</p></div>${cardLink()}`;
+  else if (ph === 'd_turni' && s.vote) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Chi voti?', 'Il tuo voto compare subito sulla TV, davanti a tutti.', 'VOTO APERTO', '#3FA66B', '#fff');
+  else if (ph === 'd_turni' && s.voting && s.speaker && s.speaker.id !== m.id) h = `${top(phaseTitle(s), 'VOTO APERTO', '#3FA66B', '#fff')}<div class="center"><p class="muted">STA VOTANDO</p><h1>${esc(s.speaker.name)}</h1><p class="note">Guarda la TV: il suo voto si vede subito.</p></div>${cardLink()}`;
   else if (ph === 'd_turni') {
     if (s.speaker && s.speaker.id === m.id) h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><span class="muted" style="letter-spacing:1px">TOCCA A TE, ${esc(m.name.toUpperCase())}</span><h1>Chi sospetti,<br>e perché?</h1>
       <div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">secondi rimasti</span></div><p class="note">Parla ad alta voce. Quando hai finito tocca il tasto, sennò allo zero il gufo passa al prossimo.</p></div>
