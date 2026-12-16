@@ -44,12 +44,12 @@ function onMsg(conn, m) {
   if (m.t === 'hello') {
     let p = m.pid && P(m.pid);
     if (!p) {
-      if (S.phase !== 'lobby') { net.send(conn, { t: 'late' }); return; }
+      if (S.phase !== 'lobby' && S.phase !== 'rules') { net.send(conn, { t: 'late' }); return; }
       const nm = String(m.name || '').trim().slice(0, 14);
       if (!nm) return;
       if (S.players.some(q => q.name.toLowerCase() === nm.toLowerCase())) { net.send(conn, { t: 'nameTaken' }); return; }
       p = { id: 'p' + Math.random().toString(36).slice(2, 9), name: nm, role: null, alive: true, bot: false };
-      S.players.push(p);
+      (S.phase === 'rules' && S.rulesBackup ? S.rulesBackup : S.players).push(p);
       if (AUDIO.voiceSettings.key) { sayLobby('Benvenuto nel villaggio, ' + nm + '.'); AUDIO.prepare((LINES.turno || ['{nome}'])[0].split('{nome}').join(nm)); }
     }
     p.connected = true; connOf.set(p.id, conn);
@@ -606,14 +606,14 @@ function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); $('st
 addEventListener('resize', fit); fit();
 
 const NIGHT_PH = ['lobby', 'reveal', 'n_inizio', 'n_stacco', 'n_mitomane', 'n_civetta', 'n_lupi', 'n_veggente', 'n_guardia', 'n_medium'];
-function isNight() { return NIGHT_PH.includes(S.phase) || (S.phase === 'fine' && S.winner === 'lupi'); }
+function isNight() { if (S.phase === 'rules') return !!(S.rulesSlide && S.rulesSlide.night); return NIGHT_PH.includes(S.phase) || (S.phase === 'fine' && S.winner === 'lupi'); }
 function fmt(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
 function headerInfo() {
   const t = S.timer ? ' · ' + fmt(S.timer.left) : '';
   const N = 'NOTTE ' + S.night, G = 'GIORNO ' + S.day;
   const m = {
-    lobby: ['LUPUS', 'IN ATTESA DEI GIOCATORI', '#F29A3A', '#1A1205'], reveal: ['LE CARTE', 'GUARDATE IL VOSTRO RUOLO' + t, '#F29A3A', '#1A1205'],
+    lobby: ['LUPUS', 'IN ATTESA DEI GIOCATORI', '#F29A3A', '#1A1205'], rules: ['REGOLE', (S.rulesSlide ? S.rulesSlide.step : '') + ' · N = AVANTI · ESC = ESCI', '#F29A3A', '#1A1205'], reveal: ['LE CARTE', 'GUARDATE IL VOSTRO RUOLO' + t, '#F29A3A', '#1A1205'],
     n_inizio: [N, 'BENDE GIÙ', '#F29A3A', '#1A1205'], n_stacco: [N, 'IL VILLAGGIO DORME', '#2A3A6E', '#F4E9C8'], n_lupi: [N, 'I LUPI STANNO SCEGLIENDO' + t, '#F29A3A', '#1A1205'],
     n_veggente: [N, 'LA VEGGENTE GUARDA' + t, '#B58CFF', '#1A0F30'], n_guardia: [N, 'LA GUARDIA PROTEGGE' + t, '#5EA2FF', '#0A1630'],
     n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], n_mitomane: [N, 'IL MITOMANE SCEGLIE' + t, '#E07BD0', '#2A1838'], n_civetta: [N, 'LA CIVETTA INDICA' + t, '#9FC9F0', '#14263A'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
@@ -639,7 +639,7 @@ function render() {
   renderCenter();
   $('countdown').classList.toggle('hidden', !S.countdown);
   if (S.countdown && $('countdown').textContent !== String(S.countdown)) { $('countdown').textContent = S.countdown; $('countdown').style.animation = 'none'; void $('countdown').offsetWidth; $('countdown').style.animation = ''; }
-  $('sub').classList.toggle('hidden', !S.owl || S.phase === 'lobby');
+  $('sub').classList.toggle('hidden', !S.owl || S.phase === 'lobby' || S.phase === 'rules');
   $('subText').textContent = S.owl;
   $('sTest').disabled = $('sBots').disabled = S.phase !== 'lobby';
 }
@@ -703,6 +703,7 @@ function votesTxt(id, src) {
   return n + (n === 1 ? ' voto' : ' voti') + (who ? ' · ' + who : '');
 }
 function houseState(id) {
+  if (S.phase === 'rules') { const b = S.rulesSlide && S.rulesSlide.badges && S.rulesSlide.badges[id]; return { badge: b || null, hot: !!(b && b[3]), spot: false, dim: false }; }
   const p = P(id), dd = S.dd, ph = S.phase;
   let badge = null, hot = false, spot = false, dim = false;
   if (ph === 'reveal' && p.seen) badge = ['✓ ha visto', 'rgba(20,16,10,.85)', '#F4E9C8'];
@@ -820,8 +821,12 @@ function renderCenter() {
       <p>Inquadra il codice col telefono e scrivi il tuo nome.</p>
       <p style="margin-top:6px;font-size:15px;color:#9AA3C7">Oppure apri <b>${esc(url.replace(/^https?:\/\//, ''))}</b> · stanza <span class="code">${esc(S.room)}</span></p>
       <div class="names">${S.players.filter(p => !p.bot).map(p => `<span>${esc(p.name)}</span>`).join('') || '<span style="opacity:.5;border-style:dashed">nessuno ancora…</span>'}${S.settings.test ? `<span class="bot">+ ${S.settings.bots} giocatori finti</span>` : ''}</div>
-      <button id="bStart" ${total >= 4 ? '' : 'disabled'}>Inizia la partita</button>${total < 4 ? '<span style="margin-left:12px;color:#9AA3C7">servono almeno 4 giocatori</span>' : ''}${S.settings.test ? '<span class="test">PARTITA DI PROVA</span>' : ''}
+      <button id="bStart" ${total >= 4 ? '' : 'disabled'}>Inizia la partita</button> <button id="bRules" class="ghost">Spiega le regole</button>${total < 4 ? '<span style="margin-left:12px;color:#9AA3C7">servono almeno 4 giocatori</span>' : ''}${S.settings.test ? '<span class="test">PARTITA DI PROVA</span>' : ''}
     </div></div>`;
+  }
+  if (S.phase === 'rules' && S.rulesSlide) {
+    const sl = S.rulesSlide; key += sl.step + sl.title;
+    h = `<div class="rulesBox"><div class="rStep">${esc(sl.step)}</div><h2>${esc(sl.title)}</h2>${sl.imgs && sl.imgs.length ? `<div class="rImgs">${sl.imgs.map(r => `<div><img src="${IMG[r]}" alt=""><span style="color:${ROLE_COL[r][1]}">${ROLE_NAME[r]}</span></div>`).join('')}</div>` : ''}<ul>${sl.text.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
   }
   if (S.phase === 'fine') {
     key += S.winner + S.players.map(p => p.name + p.alive).join();
@@ -834,7 +839,7 @@ function renderCenter() {
   }
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
-    if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; }
+    if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; const r = $('bRules'); if (r) r.onclick = startRules; }
   }
 }
 function playUrl() { return location.origin + location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/') + 'play.html?r=' + S.room; }
@@ -854,6 +859,134 @@ function startGame() {
   assignRoles(); S.dd = null; S.nd = null;
   goto('reveal');
 }
+// ---------------- SPIEGAZIONE DELLE REGOLE (sulla TV, raccontata dal gufo) ----------------
+const DEMO = ['Marco', 'Sara', 'Luca', 'Giulia', 'Pietro', 'Anna', 'Paolo', 'Chiara'];
+function rulesSlides() {
+  const st = S.settings, B = (txt, bg, fg, hot) => [txt, bg, fg, hot];
+  const lg = st.lateGuard ?? true, gv = st.ghostVote ?? true;
+  const pl = DEMO.map((n, i) => ({ id: 'demo' + i, name: n, alive: true }));
+  const opts = ids => ids.map(i => ({ id: 'demo' + i, name: DEMO[i] }));
+  const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
+    ...over, me: { id: 'demo0', name: 'Marco', alive: true, role: 'contadino', seen: false, ...(over.me || {}) } }, ...extra });
+  const card = (role, more = {}) => ph('reveal', { me: { role, ...more } }, { flipped: true });
+  const sl = [
+    { title: 'Benvenuti a Lupus della Mancave', night: true, phone: { join: 'Marco' },
+      text: ['Niente narratore: guido io, il gufo, e giocate tutti.', 'Sulla TV seguite la storia del villaggio.', 'Il telefono è la vostra carta, il vostro voto e la vostra voce segreta.'],
+      say: 'Buonasera, miei cari amici. Io sono il gufo, e stasera guiderò io la partita, così potete giocare tutti. Sulla televisione seguirete la storia del villaggio. Il telefono, invece, sarà la vostra carta segreta e il vostro voto. Ascoltatemi bene.' },
+    { title: 'Come si entra', night: true, phone: ph('lobby', { lobby: { names: DEMO.slice(0, 6) } }),
+      text: ['Inquadrate il codice QR sulla TV con la fotocamera.', 'Scrivete il vostro nome: comparirà sul cartello della vostra casa.', 'Tenete il telefono acceso: se si spegne, riaprite la pagina e rientrate da soli.', 'Chi organizza preme «Inizia» sul computer.'],
+      say: 'Per entrare, inquadrate il codice sulla televisione con la fotocamera del telefono, e scrivete il vostro nome: comparirà sul cartello della vostra casa. Se il telefono si spegne, riaprite la pagina e rientrate da soli. Quando ci siete tutti, chi organizza preme Inizia sul computer.' },
+    { title: 'Due squadre', night: false, imgs: ['lupo', 'contadino'], phone: card('contadino'),
+      text: ['<b>I lupi</b>: pochi, si conoscono tra loro e di notte uccidono.', '<b>Il villaggio</b>: tutti gli altri, e non sa chi sono i lupi.', 'Il villaggio vince se caccia tutti i lupi.', 'I lupi vincono quando sono tanti quanti gli altri.'],
+      say: 'Nel villaggio ci sono due squadre. I lupi sono pochi, si conoscono tra loro e di notte uccidono. Il villaggio sono tutti gli altri, e non sa chi sono i lupi. Il villaggio vince se caccia tutti i lupi. I lupi vincono quando diventano tanti quanti gli altri.' },
+    { title: 'La tua carta, sul telefono', night: true, phone: card('veggente'),
+      text: ['A inizio partita sul telefono c\'è una carta coperta: <b>toccala</b> per girarla, di nascosto.', 'Sulla carta c\'è scritto cosa fai e quando.', 'Poi premi <b>«Ho visto, nascondi»</b>. In ogni momento puoi toccare <b>«Rivedi la mia carta»</b>.', 'Non mostratela mai a nessuno. Mentire sul vostro ruolo è permesso.'],
+      say: 'All\'inizio, sul telefono, vedrete una carta coperta. Toccatela per girarla, di nascosto, e leggete cosa fa il vostro personaggio. Poi premete: ho visto, nascondi. Se vi dimenticate, in fondo allo schermo c\'è sempre: rivedi la mia carta. Non mostratela mai a nessuno. Sul vostro ruolo potete mentire quanto volete.' },
+    { title: 'La notte: bende giù', night: true, phone: ph('n_stacco'),
+      text: ['Quando scende la notte, tutti mettono la benda. Telefoni in silenzio.', 'Sul telefono compare la benda: dormite.', 'Quando vi chiamo per nome del ruolo, togliete la benda, fate la mossa sul telefono e rimettetela.', 'Tra un ruolo e l\'altro c\'è qualche secondo di musica, così nessuno capisce chi si è mosso.'],
+      say: 'Quando scende la notte, tutti mettono la benda e il telefono in silenzio. Sul telefono compare la benda: dormite. Quando chiamo il vostro ruolo, togliete la benda, fate la mossa sul telefono e rimettetela subito. Tra un ruolo e l\'altro c\'è qualche secondo di musica, così nessuno capisce chi si è mosso.' },
+    { title: 'I lupi e la loro chat', night: true, imgs: ['lupo'], phone: ph('n_lupi', { me: { role: 'lupo' }, wolf: { mates: ['Paolo'], options: opts([1, 2, 3, 4, 5, 7]), myPick: 'demo2', picks: [{ who: 'Paolo', target: 'demo2' }], chat: [{ from: 'Paolo', me: false, text: 'Andiamo su Luca? Parla troppo.' }, { from: 'Marco', me: true, text: 'Ok, Luca.' }] } }, { wsel: 'demo2' }),
+      text: ['I lupi si svegliano insieme e sul telefono hanno una <b>chat segreta</b>, solo tra loro.', 'Scrivono per mettersi d\'accordo, poi toccano un nome e premono <b>«Conferma»</b>.', 'Devono confermare <b>tutti lo stesso nome</b> entro il tempo: se no, quella notte non muore nessuno.', 'All\'alba la chat si cancella.'],
+      say: 'I lupi si svegliano insieme. Sul telefono hanno una chat segreta, solo tra loro: scrivono per mettersi d\'accordo, poi toccano un nome e premono conferma. Attenzione: devono confermare tutti lo stesso nome prima che finisca il tempo, altrimenti quella notte non muore nessuno. All\'alba la chat si cancella.' },
+    { title: 'La veggente', night: true, imgs: ['veggente'], phone: ph('n_veggente', { me: { role: 'veggente' }, seer: { options: [], target: 'demo6', result: true, targetName: 'Paolo' } }),
+      text: ['Ogni notte, dalla prima, tocca un nome.', 'Il telefono le dice subito se quella persona <b>è un lupo</b> oppure no.', 'Di giorno decide lei se dirlo, quando e come.'],
+      say: 'La veggente, ogni notte, tocca un nome sul telefono, e il telefono le dice subito se quella persona è un lupo oppure no. Di giorno decide lei se dirlo, e come.' },
+    { title: 'La guardia', night: true, imgs: ['guardia'], phone: ph('n_guardia', { night: 2, me: { role: 'guardia' }, guard: { options: opts([0, 2, 3, 4, 5, 6, 7]).filter(o => o.id !== 'demo0'), target: null, last: 'Sara' } }, { sel: 'demo3' }),
+      text: [`Ogni notte, ${lg ? 'dalla seconda' : 'dalla prima'}, tocca il nome di chi vuole proteggere e preme <b>«Proteggi»</b>.`, 'Se i lupi scelgono proprio lui, quella notte non muore nessuno.', 'Non può proteggere se stessa, né la stessa persona due notti di fila.'],
+      say: `La guardia, ${lg ? 'dalla seconda notte' : 'ogni notte'}, tocca il nome di chi vuole proteggere. Se i lupi scelgono proprio quella persona, non muore nessuno. Non può proteggere se stessa, né la stessa persona due notti di fila.` },
+    { title: 'La medium', night: true, imgs: ['medium'], phone: ph('n_medium', { night: 2, me: { role: 'medium' }, medium: { name: 'Pietro', wolf: false } }),
+      text: ['Dalla seconda notte, il telefono le dice se l\'ultimo cacciato col voto <b>era un lupo</b>.', 'Preme «Ho visto» e rimette la benda.', 'Chiamo ogni ruolo anche se è morto: aspetto lo stesso, così nessuno capisce chi c\'è ancora.'],
+      say: 'La medium, dalla seconda notte, scopre sul telefono se l\'ultimo cacciato dal villaggio era un lupo. Ricordate: chiamo tutti i ruoli anche quando sono morti, e aspetto lo stesso, così nessuno capisce chi c\'è ancora.' },
+    { title: "L'alba", night: false, scene: { dead: [4] }, phone: ph('alba', { day: 1 }),
+      text: ['Suona la campana: tutti via le bende.', 'Vi dico chi è morto: la sua casa brucia e il cartello si spezza.', 'Chi muore diventa un <b>fantasma</b>: sul telefono non vede più niente e non può più parlare.', 'Se nessuno è morto, non vi dico perché.'],
+      say: 'All\'alba suona la campana e vi togliete le bende. Vi dico chi è morto: la sua casa brucia. Chi muore diventa un fantasma: non può più parlare, e sul telefono non vede più la sua carta. Se stanotte non è morto nessuno, non vi dirò mai perché.' },
+    { title: 'Il giorno: la discussione', night: false, scene: { dead: [4] }, phone: ph('d_discussione', { timerLeft: 150000 }),
+      text: ['Prima c\'è la <b>discussione libera</b>, con il timer sulla TV.', 'Tutti parlano con tutti: accusate, difendetevi, mentite.', 'I fantasmi ascoltano in silenzio.'],
+      say: 'Di giorno si comincia con la discussione libera, con il timer sulla televisione. Accusate, difendetevi, mentite. I fantasmi ascoltano in silenzio.' },
+    { title: 'Il giro dei sospetti e il voto', night: false, scene: { dead: [4], badges: { 6: B('SOSPETTATO · 2 voti · Luca, Anna', '#E2552B', '#fff', 1), 1: B('1 voto · Giulia', '#F29A3A', '#1A1205') } },
+      phone: ph('d_turni', { timerLeft: 18000, speaker: { id: 'demo0', name: 'Marco' }, turn: { options: opts([1, 2, 3, 5, 6, 7]), suspect: 'demo6', must: false } }),
+      text: ['Poi il giro: ognuno a turno ha <b>30 secondi</b>. Ogni giorno si parte da una persona diversa.', 'Mentre parli, sul telefono <b>tocchi chi sospetti</b>: sulla TV la sua casa diventa rossa.', 'Premi <b>«Conferma»</b>, oppure a fine tempo il sospetto diventa il tuo voto. Votare è obbligatorio.', 'Io annuncio ogni voto e sopra le case compaiono i voti con i nomi di chi li ha dati.'],
+      say: 'Poi c\'è il giro dei sospetti: ognuno ha trenta secondi, e ogni giorno si parte da una persona diversa. Mentre parli, sul telefono tocchi chi sospetti, e sulla televisione la sua casa diventa rossa. Premi conferma, oppure a fine tempo il sospetto diventa il tuo voto. Votare è obbligatorio. Io annuncio ogni voto, e sopra le case vedete chi ha votato chi.' }
+  ];
+  if (gv) sl.push({ title: 'Il voto dei fantasmi', night: false, scene: { dead: [4] }, phone: { ...ph('d_turni', { me: { alive: false }, gvote: { options: opts([0, 1, 2, 3, 5, 6, 7]), mine: null } }, { sel: 'demo6' }) },
+    text: ['Dopo il giro votano anche i <b>fantasmi</b>, sul telefono, in silenzio.', 'Io leggo i loro voti uno alla volta.', 'I fantasmi votano solo qui, non al ballottaggio.'],
+    say: 'Dopo il giro votano anche i fantasmi, dal telefono, in silenzio, e io leggo i loro voti uno alla volta. I fantasmi votano solo qui, non al ballottaggio.' });
+  sl.push(
+    { title: 'Il ballottaggio', night: false, scene: { dead: [4], badges: { 1: B('IN BALLOTTAGGIO', '#D7262B', '#fff', 1), 6: B('IN BALLOTTAGGIO', '#D7262B', '#fff', 1) } },
+      phone: ph('d_ballvoto', { timerLeft: 20000, bvote: { options: [{ id: 'demo1', name: 'Sara', note: '' }, { id: 'demo6', name: 'Paolo', note: '' }], mine: null, inBallot: false } }, { sel: 'demo6' }),
+      text: ['I <b>due più votati</b> vanno al ballottaggio e si sfidano faccia a faccia, col timer.', 'Se c\'è un pareggio, chi è a pari ha 30 secondi per difendersi e si fa uno <b>spareggio</b>.', 'Se ha preso voti uno solo, può portarsi dietro qualcuno.', 'Poi tutti gli altri votano <b>in segreto</b> sul telefono. I due accusati non votano.'],
+      say: 'I due più votati vanno al ballottaggio, e si sfidano faccia a faccia. Se c\'è un pareggio, chi è a pari ha trenta secondi per difendersi e si fa uno spareggio. Se invece ha preso voti uno solo, può portarsi dietro qualcuno. Poi tutti gli altri votano in segreto sul telefono: i due accusati non votano.' },
+    { title: 'Chi esce', night: false, scene: { dead: [4, 1] }, phone: ph('d_ultima', { me: { id: 'demo1', name: 'Sara' }, out: { id: 'demo1', name: 'Sara' }, timerLeft: 12000 }),
+      text: ['Io svelo i voti del ballottaggio uno alla volta.', 'Chi prende più voti ha <b>15 secondi</b> per l\'ultima parola, poi preme «Ho finito».', 'La sua casa brucia, ma <b>la sua carta resta segreta</b> fino alla fine.', 'Se resta il pareggio anche dopo una nuova votazione, quel giorno non esce nessuno.'],
+      say: 'Poi svelo i voti del ballottaggio, uno alla volta. Chi ne prende di più ha quindici secondi per un\'ultima parola. Poi la sua casa brucia, ma la sua carta resta segreta fino alla fine. Se resta il pareggio anche dopo una seconda votazione, quel giorno non esce nessuno. E torna la notte.' },
+    { title: 'La fine', night: false, scene: { dead: [4, 1, 6] }, phone: ph('fine', { end: { winner: 'villaggio', roles: DEMO.map((n, i) => ({ name: n, role: i === 6 || i === 3 ? 'lupo' : i === 2 ? 'veggente' : 'contadino', alive: ![4, 1, 6, 3].includes(i) })) } }),
+      text: ['Si va avanti notte dopo giorno finché una squadra vince.', 'Alla fine giro tutte le carte, sulla TV e sui telefoni.', 'Con «Nuova partita» si rigioca con gli stessi giocatori e ruoli nuovi.'],
+      say: 'Si va avanti, notte dopo giorno, finché una squadra vince. Alla fine giro tutte le carte, sulla televisione e sui telefoni. E con nuova partita si ricomincia subito, con ruoli nuovi.' },
+    { title: 'Ultimi consigli', night: true, phone: ph('n_stacco'),
+      text: ['Di notte bende sempre giù e telefoni in silenzio.', 'Chi è morto non parla, non fa facce e non suggerisce.', 'Chi organizza può mettere in <b>pausa</b> con la barra spaziatrice.', 'Mentite, accusate, difendetevi: è il bello del gioco.'],
+      say: 'Ultimi consigli: di notte bende sempre giù e telefoni in silenzio. Chi è morto non parla e non fa facce. Chi organizza può mettere in pausa con la barra spaziatrice. E ora, mentite, accusate, difendetevi.' },
+    { title: 'Personaggi opzionali', night: true, imgs: ['indemoniato', 'massone', 'criceto', 'mitomane', 'civetta'], phone: card('indemoniato'),
+      text: ['Se siete in tanti, chi organizza può aggiungere dei personaggi in più.', 'Prendono il posto di qualche contadino.', 'Chi li riceve trova tutto spiegato sulla sua carta. Eccoli, uno per uno.'],
+      say: 'Se siete in tanti, si possono aggiungere dei personaggi in più. Chi li riceve trova tutto spiegato sulla sua carta. Ve li presento uno per uno.' },
+    { title: 'Indemoniato', night: true, imgs: ['indemoniato'], phone: card('indemoniato'),
+      text: ['È umano, ma <b>tifa per i lupi</b> e vince con loro.', 'Non sa chi sono i lupi, e loro non sanno chi è lui.', 'Per la veggente risulta innocente. Di notte non fa niente.'],
+      say: 'L\'indemoniato è un umano, ma tifa per i lupi e vince con loro. Non sa chi sono, e loro non sanno chi è lui. Per la veggente risulta innocente.' },
+    { title: 'Massoni', night: true, imgs: ['massone'], phone: card('massone', { mates: ['Anna'] }),
+      text: ['Sono <b>due contadini che si conoscono</b> fin dall\'inizio.', 'Sulla carta ognuno vede il nome dell\'altro massone.', 'Possono fidarsi l\'uno dell\'altro. Di notte non fanno niente.'],
+      say: 'I massoni sono due contadini che si conoscono fin dall\'inizio: sulla carta ognuno vede il nome dell\'altro. Possono fidarsi l\'uno dell\'altro.' },
+    { title: 'Criceto mannaro', night: true, imgs: ['criceto'], phone: card('criceto'),
+      text: ['Gioca <b>da solo</b>.', 'I lupi non possono ucciderlo, ma se la veggente lo guarda, muore.', 'Se è ancora vivo quando la partita finisce, <b>vince solo lui</b>.'],
+      say: 'Il criceto mannaro gioca da solo. I lupi non possono ucciderlo, ma se la veggente lo guarda, muore. Se è ancora vivo quando la partita finisce, vince solo lui, e tutti gli altri perdono.' },
+    { title: 'Mitomane', night: true, imgs: ['mitomane'], phone: card('mitomane'),
+      text: ['La <b>seconda notte</b> sceglie una persona sul telefono.', 'Se è un lupo diventa lupo, se è la veggente diventa veggente.', 'Altrimenti diventa un semplice contadino.'],
+      say: 'Il mitomane, la seconda notte, sceglie una persona da imitare. Se è un lupo diventa lupo, se è la veggente diventa veggente, altrimenti diventa un semplice contadino.' },
+    { title: 'Civetta', night: true, imgs: ['civetta'], phone: card('civetta'),
+      text: ['Ogni notte, dalla prima, indica una persona sul telefono.', 'Il giorno dopo quella persona va <b>per forza al ballottaggio</b>, oltre ai più votati.'],
+      say: 'La civetta, ogni notte, indica una persona sul telefono. Il giorno dopo quella persona va per forza al ballottaggio, insieme ai più votati. Questo è tutto, miei cari. Buona partita!' }
+  );
+  return sl.map((x, i, a) => ({ ...x, step: (i + 1) + '/' + a.length }));
+}
+function showDemoPhone(msg) {
+  let f = $('demoPhone');
+  if (!f) {
+    f = document.createElement('div'); f.id = 'demoPhone';
+    f.innerHTML = '<div class="dpLabel">SUL TUO TELEFONO</div><div class="dpBody"><iframe src="play.html?demo=1" title="telefono"></iframe></div>';
+    $('stage').appendChild(f);
+  }
+  f.style.display = msg ? '' : 'none';
+  if (!msg) return;
+  const ifr = f.querySelector('iframe');
+  const send = () => ifr.contentWindow && ifr.contentWindow.postMessage({ t: 'demo', ...msg }, '*');
+  if (ifr.dataset.ready) send(); else ifr.onload = () => { ifr.dataset.ready = 1; setTimeout(send, 300); };
+}
+function startRules() {
+  if (S.phase !== 'lobby') return;
+  AUDIO.init();
+  S.rulesBackup = S.players;
+  S.players = DEMO.map((n, i) => ({ id: 'demo' + i, name: n, alive: true, role: 'contadino', bot: true }));
+  goto('rules');
+}
+function endRules() {
+  if (S.phase !== 'rules') return;
+  AUDIO.stopSpeech(); FLOW++;
+  S.players = S.rulesBackup || []; S.rulesBackup = null; S.rulesSlide = null; S.owl = '';
+  const dp = $('demoPhone'); if (dp) dp.remove();
+  goto('lobby');
+}
+PH.rules = async fid => {
+  for (const sl of rulesSlides()) {
+    if (!live(fid)) return;
+    S.players.forEach((p, i) => { p.alive = !(sl.scene && sl.scene.dead && sl.scene.dead.includes(i)); });
+    S.rulesSlide = { ...sl, badges: sl.scene && sl.scene.badges ? Object.fromEntries(Object.entries(sl.scene.badges).map(([k, v]) => ['demo' + k, v])) : null };
+    if (sl.night) AUDIO.startMusic('notte'); else AUDIO.startMusic('giorno');
+    showDemoPhone(sl.phone);
+    if (sl.scene && sl.scene.dead && sl.title === "L'alba") AUDIO.sfx('campana');
+    changed();
+    await sayLine(sl.say); if (!live(fid)) return;
+    await sleep(1800);
+  }
+  if (live(fid)) endRules();
+};
 function newGame() {
   if (S.phase === 'lobby') return;
   AUDIO.stopSpeech(); FLOW++;
@@ -868,6 +1001,7 @@ function togglePause() {
 function skip() { if (paused) return; skipReq = true; skipFlag = true; AUDIO.stopSpeech(); }
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape' && S.phase === 'rules') { endRules(); return; }
   if (e.code === 'Space') { e.preventDefault(); togglePause(); }
   if (e.key === 'n' || e.key === 'N' || e.key === 'ArrowRight') skip();
   if (e.key === 'm' || e.key === 'M') AUDIO.toggleMute();

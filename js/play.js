@@ -19,7 +19,8 @@ const ROLE = {
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
 
-if (!room) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
+const DEMO = new URLSearchParams(location.search).has('demo');
+if (!room && !DEMO) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
 
 function connect() {
   conn = NET.join(room, {
@@ -204,6 +205,17 @@ async function wake() { try { if ('wakeLock' in navigator && !lock) { lock = awa
 document.addEventListener('click', wake);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 
-connect();
-render();
+if (DEMO) {
+  // modalità dimostrazione per la spiegazione delle regole: la TV manda le schermate, il telefono non si collega a niente
+  document.documentElement.style.overflow = 'hidden';
+  window.addEventListener('message', e => {
+    const d = e.data || {}; if (d.t !== 'demo') return;
+    if (d.join) { me = null; st = null; render(); const nm = $('nm'); if (nm) nm.value = d.join; return; }
+    me = { pid: d.state.me.id, name: d.state.me.name }; st = d.state;
+    sel = d.sel || null; wsel = d.wsel || null; flipped = !!d.flipped; chatDraft = d.draft || '';
+    timerEnd = d.state.timerLeft == null ? null : Date.now() + d.state.timerLeft;
+    render();
+    document.querySelectorAll('button,input').forEach(b => b.style.pointerEvents = 'none');
+  });
+} else { connect(); render(); }
 })();
