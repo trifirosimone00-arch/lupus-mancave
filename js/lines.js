@@ -80,11 +80,11 @@ window.LINES = {
   unVoto: ["Un voto per {nome}.", "{nome}.", "Ancora {nome}.", "Un altro per {nome}."],
   nessunVoto: ["Nessuno ha votato. Il villaggio è troppo spaventato per decidere. Torna la notte."],
   ballottaggio: [
-    "{a} e {b} sono i più votati. Si va al ballottaggio! Potete portarvi dietro qualcuno, se volete.",
-    "Ballottaggio tra {a} e {b}. Guardate il telefono: potete trascinare con voi un'altra persona."
+    "{a} e {b} sono i più votati. Si va al ballottaggio!",
+    "Ballottaggio tra {a} e {b}. Il villaggio deciderà chi dei due se ne va."
   ],
-  ballottaggioUno: ["{a} è il più votato. Si va al ballottaggio! Puoi portarti dietro qualcuno, se vuoi."],
-  ballottaggioTanti: ["Al ballottaggio vanno {lista}. Potete portarvi dietro qualcuno, se volete."],
+  ballottaggioUno: ["{a} è il più votato. Si va al ballottaggio!"],
+  ballottaggioTanti: ["Al ballottaggio vanno {lista}."],
   spareggio: [
     "{sure}Per l'ultimo posto c'è un pareggio tra {lista}. Votino veloce, solo tra loro!",
     "{sure}Pareggio tra {lista}. Votate sul telefono chi va al ballottaggio."

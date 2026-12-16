@@ -114,10 +114,11 @@ function render() {
   else if (ph === 'd_turni' && s.vote) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Chi voti?', 'Il tuo voto compare subito sulla TV, davanti a tutti.', 'VOTO APERTO', '#3FA66B', '#fff');
   else if (ph === 'd_turni' && s.voting && s.speaker && s.speaker.id !== m.id) h = `${top(phaseTitle(s), 'VOTO APERTO', '#3FA66B', '#fff')}<div class="center"><p class="muted">STA VOTANDO</p><h1>${esc(s.speaker.name)}</h1><p class="note">Guarda la TV: il suo voto si vede subito.</p></div>${cardLink()}`;
   else if (ph === 'd_turni') {
-    if (s.speaker && s.speaker.id === m.id) h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><span class="muted" style="letter-spacing:1px">TOCCA A TE, ${esc(m.name.toUpperCase())}</span><h1>Chi sospetti,<br>e perché?</h1>
-      <div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">secondi rimasti</span></div><p class="note">Parla ad alta voce. Quando hai finito tocca il tasto, sennò allo zero il gufo passa al prossimo.</p></div>
-      <div class="bottom"><button class="btn big" id="done" style="background:#F2C14A">Ho finito</button>${s.nextSpeaker ? `<p class="muted" style="text-align:center;margin:0">Dopo di te: ${esc(s.nextSpeaker)}</p>` : ''}</div>`;
-    else h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><p class="muted">ORA PARLA</p><h1>${esc(s.speaker ? s.speaker.name : '…')}</h1><p class="note">Ascolta bene: chi accusa chi?</p></div>${cardLink()}`;
+    if (s.turn) { const sel2 = s.turn.suspect; const nm = (s.turn.options.find(o => o.id === sel2) || {}).name;
+      h = `${top(phaseTitle(s), 'TOCCA A TE', '#F2C14A')}<div class="top" style="justify-content:center;gap:14px"><div class="timer" style="width:96px;height:96px;border-width:6px"><b data-t style="font-size:30px">${fmt(left()) || '…'}</b></div><div><h2 style="margin:0">Chi sospetti?</h2><p class="note" style="margin:4px 0 0">Parla e tocca un nome. A fine tempo il sospetto diventa il tuo voto.</p></div></div>
+      <div class="list">${s.turn.options.map(o => `<button class="opt ${sel2 === o.id ? 'sel' : ''}" data-sus="${esc(o.id)}"><span class="dot">${esc(o.name[0] || '?')}</span><span class="nm">${esc(o.name)}</span><small>${sel2 === o.id ? 'sospettato' : ''}</small></button>`).join('')}</div>
+      <div class="bottom">${sel2 ? `<button class="btn big green" id="susOk">Conferma: voto ${esc(nm)}</button><button class="linkbtn" id="susNone">Togli il sospetto</button>` : `<button class="btn ghost" id="done">Ho finito, non voto nessuno</button>`}</div>`; }
+    else h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><p class="muted">ORA PARLA</p><h1>${esc(s.speaker ? s.speaker.name : '…')}</h1><p class="note">${s.suspectOf ? 'Sospetta di <b>' + esc(s.suspectOf) + '</b>' : 'Ascolta bene: chi accusa chi?'}</p></div>${cardLink()}`;
   }
   else if (ph === 'd_discussione') h = `${top(phaseTitle(s), 'DISCUSSIONE', '#F2C14A')}<div class="center"><h1>Discussione libera</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">Tutti contro tutti. Poi si vota.</p></div>${cardLink()}`;
   else if (s.vote) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Chi vuoi cacciare dal villaggio?', 'Nessuno vede il tuo voto finché il gufo non lo legge.', 'VOTO SEGRETO', '#3FA66B', '#fff');
@@ -172,6 +173,9 @@ function bind() {
   const vb = $('voteB'); if (vb) vb.onclick = () => { if (sel) send({ t: vb.dataset.kind, target: sel }); };
   const bb = $('bringB'); if (bb) bb.onclick = () => { if (sel) send({ t: 'bring', target: sel }); };
   const al = $('alone'); if (al) al.onclick = () => send({ t: 'bring', target: null });
+  document.querySelectorAll('[data-sus]').forEach(b => b.onclick = () => send({ t: 'suspect', target: b.dataset.sus }));
+  const so = $('susOk'); if (so) so.onclick = () => { send({ t: 'vote', target: st.turn.suspect }); so.disabled = true; };
+  const sn = $('susNone'); if (sn) sn.onclick = () => send({ t: 'suspect', target: null });
   const sc = $('showCard'); if (sc) sc.onclick = () => { showCard = true; render(); };
   const hc = $('hideCard'); if (hc) hc.onclick = () => { showCard = false; render(); };
 }
