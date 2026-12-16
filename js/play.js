@@ -52,7 +52,7 @@ function onMsg(m) {
     render();
   }
 }
-function actsNow(m) { return !!(m.cand || m.mvote || m.speak || m.wolf || m.seer || m.guard || m.medium || m.vote || m.bring || m.bvote || (m.speaker && m.speaker.id === m.me.id) || (m.out && m.out.id === m.me.id)); }
+function actsNow(m) { return !!(m.civetta || m.cand || m.mvote || m.speak || m.wolf || m.seer || m.guard || m.medium || m.vote || m.bring || m.bvote || (m.speaker && m.speaker.id === m.me.id) || (m.out && m.out.id === m.me.id)); }
 const left = () => timerEnd ? Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000)) : null;
 const fmt = s => s == null ? '' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 setInterval(() => { document.querySelectorAll('[data-t]').forEach(el => { const s = left(); el.textContent = fmt(s) || (el.tagName === 'B' ? '…' : ''); const t = el.closest('.timer'); if (t) t.classList.toggle('low', s != null && s <= 5); }); }, 250);
@@ -124,8 +124,8 @@ function render() {
     if (v.target) h = `${top(phaseTitle(s), 'MITOMANE', '#E07BD0', '#2A1838')}<div class="center"><img src="${ROLE[v.result].img}" style="height:170px" alt=""><p class="note">Hai imitato ${esc(v.targetName)}…</p><div class="result" style="background:rgba(224,123,208,.2);border:2px solid #E07BD0">Ora sei: ${ROLE[v.result].name}</div><p class="muted">${v.result === 'lupo' ? 'Dalla prossima notte ti svegli col branco.' : v.result === 'veggente' ? 'Ora hai anche tu il potere della veggente.' : 'Sei un semplice contadino.'} Rimetti la benda quando te lo dice il gufo.</p></div>`;
     else h = `${top(phaseTitle(s), 'MITOMANE', '#E07BD0', '#2A1838')}<h2>Chi vuoi imitare?</h2><p class="note">Se è un lupo diventi lupo, se è la veggente diventi veggente, altrimenti contadino.</p>${optList(v.options)}<div class="bottom"><button class="btn" id="mitoOk" ${sel ? '' : 'disabled'}>Imita</button></div>`;
   }
-  else if (s.owl) {
-    const v = s.owl;
+  else if (s.civetta) {
+    const v = s.civetta;
     if (v.target) h = `${top(phaseTitle(s), 'CIVETTA', '#9FC9F0', '#14263A')}<div class="center"><img src="img/civetta-dipinto.webp" style="height:170px" alt=""><h2>Domani ${esc(v.targetName)} va al ballottaggio</h2><p class="muted">Rimetti la benda quando te lo dice il gufo.</p></div>`;
     else h = `${top(phaseTitle(s), 'CIVETTA', '#9FC9F0', '#14263A')}<h2>Chi mandi al ballottaggio?</h2><p class="note">Domani questa persona finirà per forza al ballottaggio, oltre ai più votati.</p>${optList(v.options)}<div class="bottom"><button class="btn" id="owlOk" ${sel ? '' : 'disabled'}>Indica</button></div>`;
   }

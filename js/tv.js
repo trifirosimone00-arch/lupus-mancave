@@ -308,7 +308,7 @@ PH.alba = async fid => {
   if (checkWin()) return;
   await sleep(1500); if (live(fid)) goto(dayFirst());
 };
-const dayFirst = () => (MC() && mcOpt('sindaco') && !mayorId() && !S.mc.mayorOff && alive().length > 5) ? 'd_sindaco' : (S.settings.discussSec > 0 ? 'd_discussione' : 'd_turni');
+const dayFirst = () => (MC() && mcOpt('sindaco') && !mayorId() && !S.mc.mayorOff && alive().length > 5) ? 'd_sindaco' : (S.settings.discussSec > 0 ? 'd_discussione' : (MC() ? 'd_voto' : 'd_turni'));
 // cose della Mancave che succedono all'alba
 async function mcDawn(fid, victim, senzaChosen) {
   const mc = S.mc;
@@ -422,17 +422,21 @@ PH.d_sindaco = async fid => {
     if (!opts.length) { opts = alive().map(p => p.id); await say('sindacoNessuno'); }
     else await say('sindacoCandidati', { lista: listNames(opts) });
     if (!live(fid)) return;
-    mc.el.step = 'vote'; mc.el.options = opts; changed();
-    alive().filter(p => p.bot).forEach(p => botLater(fid, 2000 + Math.random() * 6000, () => { const o = opts.filter(x => x !== p.id); if (o.length) act(p.id, { t: 'mvote', target: rnd(o) }); }));
-    await waitFor(S.settings.voteSec, () => alive().every(p => mc.el.votes[p.id] || !opts.some(o => o !== p.id)), { tick: true });
-    if (!live(fid)) return;
-    const c = {}; Object.values(mc.el.votes).forEach(t => c[t] = (c[t] || 0) + 1);
-    const mx = Math.max(0, ...Object.values(c)), top = opts.filter(o => mx > 0 && c[o] === mx);
-    winner = rnd(top.length ? top : opts); // pareggio: sceglie il gufo a caso
+    for (let round = 0; round < 2 && !winner; round++) {
+      mc.el.step = 'vote'; mc.el.options = opts; mc.el.votes = {}; changed();
+      alive().filter(p => p.bot).forEach(p => botLater(fid, 2000 + Math.random() * 6000, () => { const o = opts.filter(x => x !== p.id); if (o.length) act(p.id, { t: 'mvote', target: rnd(o) }); }));
+      await waitFor(S.settings.voteSec, () => alive().every(p => mc.el.votes[p.id] || !opts.some(o => o !== p.id)), { tick: true });
+      if (!live(fid)) return;
+      const c = {}; Object.values(mc.el.votes).forEach(t => c[t] = (c[t] || 0) + 1);
+      const mx = Math.max(0, ...Object.values(c)), top = opts.filter(o => mx > 0 && c[o] === mx);
+      if (top.length === 1) winner = top[0];
+      else if (round === 0) { if (top.length) opts = top; await say('sindacoPari', { lista: listNames(opts) }); if (!live(fid)) return; }
+    }
+    if (!winner) { mc.el = null; changed(); await say('sindacoNiente'); if (live(fid)) goto(S.settings.discussSec > 0 ? 'd_discussione' : 'd_voto'); return; }
   }
   mc.mayor = winner; mc.el = null; changed(); AUDIO.sfx('gong');
   await say('sindacoEletto', { nome: name(winner) });
-  if (live(fid)) goto(S.settings.discussSec > 0 ? 'd_discussione' : 'd_turni');
+  if (live(fid)) goto(S.settings.discussSec > 0 ? 'd_discussione' : 'd_voto');
 };
 // ---- MANCAVE: giro di parola (niente voti qui: si vota dopo, in segreto) ----
 async function mcTurni(fid) {
@@ -463,10 +467,11 @@ PH.d_discussione = async fid => {
   AUDIO.setMusicQuiet(true);
   await say('discussione'); if (!live(fid)) return;
   await waitFor(S.settings.discussSec, null, { tick: true });
-  if (live(fid)) goto('d_turni');
+  if (live(fid)) goto(MC() ? 'd_voto' : 'd_turni');
 };
 PH.d_voto = async fid => {
   AUDIO.setMusicQuiet(false);
+  if (MC()) S.dd = { order: [], speaker: null, voting: false, spoke: {}, votes: {}, suspect: {}, shown: {}, log: [], open: false, top: [], bring: {}, ballot: [], bvotes: {}, bshown: {}, revote: false, out: null };
   S.dd.votes = {}; S.dd.shown = {};
   await say(MC() ? 'votoMC' : 'voto'); if (!live(fid)) return;
   botsVote(fid, 'vote');
@@ -757,7 +762,7 @@ function viewFor(p) {
   }
   if (p.role === 'massone') v.me.mates = S.players.filter(x => x.role === 'massone' && x.id !== p.id).map(x => x.name);
   if (S.phase === 'n_mitomane' && p.alive && p.wasMito && (!p.mitoDone || nd.mitoTarget)) v.mito = { options: al.filter(x => x.id !== p.id), target: nd.mitoTarget, targetName: nd.mitoTarget ? name(nd.mitoTarget) : null, result: nd.mitoResult || null };
-  if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta') v.owl = { options: al.filter(x => x.id !== p.id), target: nd.owlTarget, targetName: nd.owlTarget ? name(nd.owlTarget) : null };
+  if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta') v.civetta = { options: al.filter(x => x.id !== p.id), target: nd.owlTarget, targetName: nd.owlTarget ? name(nd.owlTarget) : null };
   if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && !lostPower('veggente') && p.id === (roleAlive('veggente') || {}).id) v.seer = { options: al.filter(x => x.id !== p.id), target: nd.seerTarget, result: nd.seerTarget ? nd.seerResult : null, targetName: nd.seerTarget ? name(nd.seerTarget) : null };
   if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !lostPower('guardia')) v.guard = { options: al.filter(x => x.id !== p.id && x.id !== S.lastGuard), target: nd.guardTarget, last: S.lastGuard ? name(S.lastGuard) : null };
   if (S.phase === 'n_medium' && p.alive && p.role === 'medium' && !lostPower('medium')) v.medium = S.lastOut ? { name: name(S.lastOut.id), wolf: S.lastOut.wolf, used: !!S.nd.mediumOk } : { none: true };

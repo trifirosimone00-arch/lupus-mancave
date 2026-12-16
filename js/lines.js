@@ -132,5 +132,7 @@ window.LINES = {
   sindacoVia: ["Siamo rimasti in pochi: il sindaco non serve più. Da adesso ogni voto vale uno."],
   turniMC: ["Ora, a turno, ognuno dica la sua. Niente voti per adesso: si vota dopo, in segreto.", "Giro di parola. Uno alla volta: chi è il lupo, secondo voi? Il voto arriva dopo, in segreto."],
   votoMC: ["È il momento del voto. Segreto, sul telefono. Io dirò solo i numeri, mai chi ha votato chi."],
+  sindacoPari: ["Pareggio tra {lista}! Si rivota, solo tra loro."],
+  sindacoNiente: ["Ancora pari. Oggi il villaggio resta senza sindaco: ci riproviamo domani."],
   scudoSalva: ["{nome} aveva uno scudo! Il voto non lo tocca: oggi non esce nessuno."]
 };
