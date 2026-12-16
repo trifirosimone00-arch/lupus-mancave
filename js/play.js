@@ -109,7 +109,7 @@ function render() {
       `<p class="note">Gli spiriti sussurrano…</p><div class="result" style="background:${md.wolf ? 'rgba(226,85,43,.25)' : 'rgba(63,166,107,.25)'};border:2px solid ${md.wolf ? '#E2552B' : '#3FA66B'}">${esc(md.name)} ${md.wolf ? 'ERA UN LUPO' : 'NON era un lupo'}</div>`}</div>
       <div class="bottom"><button class="btn" id="mok">Ho visto</button></div>`;
   }
-  else if (ph.startsWith('n_')) h = `${top(phaseTitle(s), 'NOTTE', '#2A3A6E', '#F4E9C8')}<div class="center"><div class="moon"></div><h2>Benda giù</h2><p class="note">Dormi… e speriamo di vederti all'alba.</p></div>${cardLink()}`;
+  else if (ph.startsWith('n_')) h = `<div class="sleepBg"></div>${top(phaseTitle(s), 'NOTTE', '#2A3A6E', '#F4E9C8')}<div class="center sleep"><h1>Benda giù</h1><p class="note">Dormi… e speriamo di vederti all'alba.</p></div>${cardLink()}`;
   else if (ph === 'alba') h = `${top(phaseTitle(s), "L'ALBA", '#F2C14A')}<div class="center"><h2>È l'alba!</h2><p class="note">Toglietevi le bende e guardate la TV.</p></div>${cardLink()}`;
   else if (ph === 'd_turni') {
     if (s.speaker && s.speaker.id === m.id) h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><span class="muted" style="letter-spacing:1px">TOCCA A TE, ${esc(m.name.toUpperCase())}</span><h1>Chi sospetti,<br>e perché?</h1>
