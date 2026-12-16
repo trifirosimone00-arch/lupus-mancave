@@ -86,3 +86,7 @@ body.mouse #controls{opacity:1}
 #settings .btns{display:flex;gap:10px;margin-top:8px}
 #settings button{min-height:44px;padding:0 18px;border-radius:999px;border:0;background:#F29A3A;color:#1A1205;font-weight:800;cursor:pointer;font-family:inherit}
 #settings button.ghost{background:transparent;color:#FFB8A0;border:1px solid #FFB8A0}
+
+.voce{border:1px solid rgba(244,233,200,.25);border-radius:10px;padding:8px 12px;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.voce legend{padding:0 6px;color:#F2C14A}
+#sElMsg{font-size:13px}

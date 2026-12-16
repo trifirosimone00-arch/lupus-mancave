@@ -32,7 +32,7 @@ window.AUDIO = (() => {
 
   // Chrome a volte "perde" la voce: l'utterance va tenuta in memoria e il motore va tenuto sveglio.
   const live = new Set(); let keepAlive = null;
-  function speak(text, onEnd) {
+  function speakBrowser(text, onEnd) {
     if (!('speechSynthesis' in window) || muted) { setTimeout(() => onEnd && onEnd(), Math.min(6000, 60 * text.length)); return; }
     try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
     const u = new SpeechSynthesisUtterance(text);
@@ -50,8 +50,76 @@ window.AUDIO = (() => {
     if (!keepAlive) keepAlive = setInterval(() => { try { if (speechSynthesis.speaking && !paused) { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) {} }, 9000);
     speechSynthesis.speak(u);
   }
-  function stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
-  function pauseSpeech(p) { paused = p; if (p && 'speechSynthesis' in window) speechSynthesis.cancel(); }
+  // ---------- voce vera del gufo (ElevenLabs) ----------
+  // La chiave resta solo su questo computer (localStorage), non va mai online né ai telefoni.
+  const EL_KEY = 'lupus-el-key', EL_VOICE = 'lupus-el-voice', CACHE = 'gufo-voce-v1';
+  const el = {
+    get key() { try { return localStorage.getItem(EL_KEY) || ''; } catch (e) { return ''; } },
+    get voice() { try { return localStorage.getItem(EL_VOICE) || ''; } catch (e) { return ''; } },
+    set(key, voice) { try { key ? localStorage.setItem(EL_KEY, key) : localStorage.removeItem(EL_KEY); voice ? localStorage.setItem(EL_VOICE, voice) : localStorage.removeItem(EL_VOICE); } catch (e) {} },
+    failed: false
+  };
+  let current = null; // audio che sta suonando
+  async function resolveVoice() {
+    let v = el.voice.trim();
+    if (/^[A-Za-z0-9]{18,}$/.test(v)) return v;           // è già un ID
+    const want = (v || 'Gufo').toLowerCase();               // altrimenti cerco per nome
+    const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': el.key } });
+    if (!r.ok) throw new Error('voci ' + r.status);
+    const list = (await r.json()).voices || [];
+    const found = list.find(x => (x.name || '').toLowerCase() === want) || list.find(x => (x.name || '').toLowerCase().includes(want));
+    if (!found) throw new Error('voce non trovata');
+    try { localStorage.setItem(EL_VOICE, found.voice_id); } catch (e) {}
+    return found.voice_id;
+  }
+  async function ttsBlob(text) {
+    const voice = await resolveVoice();
+    const id = 'https://gufo.local/' + voice + '/' + encodeURIComponent(text);
+    let cache = null;
+    try { cache = await caches.open(CACHE); const hit = await cache.match(id); if (hit) return await hit.blob(); } catch (e) {}
+    const r = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + voice + '?output_format=mp3_44100_128', {
+      method: 'POST', headers: { 'xi-api-key': el.key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg' },
+      body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.55, similarity_boost: 0.8 } })
+    });
+    if (!r.ok) throw new Error('tts ' + r.status);
+    const blob = await r.blob();
+    try { if (cache) await cache.put(id, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg' } })); } catch (e) {}
+    return blob;
+  }
+  // prepara una frase in anticipo (es. il nome di chi entra), senza farla sentire
+  function prepare(text) { if (el.key && !el.failed) ttsBlob(text).catch(() => {}); }
+  async function speakEleven(text, onEnd) {
+    speakingCount++; duck(true);
+    let done = false;
+    const fin = () => { if (done) return; done = true; if (current && current.a === a) current = null; speakingCount = Math.max(0, speakingCount - 1); if (!speakingCount) duck(false); onEnd && onEnd(); };
+    const a = new Audio();
+    current = { a, fin };
+    try {
+      const blob = await ttsBlob(text);
+      if (done) return;
+      a.src = URL.createObjectURL(blob);
+      a.volume = 1;
+      a.onended = () => { URL.revokeObjectURL(a.src); fin(); };
+      a.onerror = fin;
+      await a.play();
+    } catch (e) {
+      console.warn('voce ElevenLabs non disponibile, uso quella del browser', e);
+      if (String(e).match(/401|403|voce non trovata|voci 4/)) el.failed = true;
+      if (!done) { done = true; current = null; speakingCount = Math.max(0, speakingCount - 1); speakBrowser(text, onEnd); }
+    }
+  }
+  function speak(text, onEnd) {
+    if (muted) { setTimeout(() => onEnd && onEnd(), Math.min(6000, 60 * text.length)); return; }
+    if (el.key && !el.failed) return speakEleven(text, onEnd);
+    speakBrowser(text, onEnd);
+  }
+  async function testVoice() {
+    el.failed = false;
+    const b = await ttsBlob('Buonasera, miei cari amici. Il villaggio vi aspetta.');
+    const a = new Audio(URL.createObjectURL(b)); await a.play(); return true;
+  }
+  function stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); if (current) { try { current.a.pause(); } catch (e) {} current.fin(); } }
+  function pauseSpeech(p) { paused = p; if (p) stopSpeech(); }
 
   // ---------- EFFETTI ----------
   function tone(freq, dur, type = 'sine', vol = 0.3, when = 0, glideTo = null) {
@@ -123,5 +191,5 @@ window.AUDIO = (() => {
   function setPaused(p) { paused = p; pauseSpeech(p); if (ctx) p ? ctx.suspend() : ctx.resume(); }
   function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.9; if (muted) stopSpeech(); return muted; }
 
-  return { init, speak, stopSpeech, sfx, startMusic, stopMusic, setPaused, toggleMute, setMusicQuiet };
+  return { init, speak, prepare, testVoice, voiceSettings: el, stopSpeech, sfx, startMusic, stopMusic, setPaused, toggleMute, setMusicQuiet };
 })();
