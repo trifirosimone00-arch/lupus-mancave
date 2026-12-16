@@ -512,14 +512,14 @@ function computeLayout() {
   const names = S.players.map(p => p.id), n = names.length, half = Math.ceil(n / 2);
   // fino a 8 giocatori: disposizione originale. Oltre: una sola fila, case più piccole e più distanziate
   const big = n > 8;
-  const [l0, l1, r0, r1] = big ? [55, 515, 770, 1165] : [95, 470, 810, 1150];
+  const [l0, l1, r0, r1] = big ? [80, 515, 770, 1160] : [95, 470, 810, 1150];
   const place = (list, x0, x1) => list.map((id, j) => {
     const k = list.length, x = k === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * j / (k - 1);
     const f = Math.max(0, Math.min(1, (Math.abs(x - 640) - 150) / 420));
     const y = 422 + 70 * Math.pow(f, 1.3);
     let s;
     if (!big) s = 0.92 + 0.22 * f;
-    else { const gap = (x1 - x0) / Math.max(1, k - 1); s = Math.min(0.9, gap / 150) * (0.95 + 0.1 * f); }
+    else { const gap = (x1 - x0) / Math.max(1, k - 1); s = Math.min(0.85, gap / 178) * (0.96 + 0.08 * f); }
     return { id, x, y, s };
   });
   if (n <= 12) { layout = [...place(names.slice(0, half), l0, l1), ...place(names.slice(half), r0, r1)]; return; }
