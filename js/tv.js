@@ -510,15 +510,27 @@ function renderFx(night) {
 let layout = [];
 function computeLayout() {
   const names = S.players.map(p => p.id), n = names.length, half = Math.ceil(n / 2);
-  const scale = n > 12 ? 0.66 : n > 8 ? 0.8 : 1;
+  // fino a 8 giocatori: disposizione originale. Oltre: una sola fila, case più piccole e più distanziate
+  const big = n > 8;
+  const [l0, l1, r0, r1] = big ? [55, 515, 770, 1165] : [95, 470, 810, 1150];
   const place = (list, x0, x1) => list.map((id, j) => {
     const k = list.length, x = k === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * j / (k - 1);
     const f = Math.max(0, Math.min(1, (Math.abs(x - 640) - 150) / 420));
-    let y = 422 + 70 * Math.pow(f, 1.3), s = scale * (0.92 + 0.22 * f);
-    if (k > 4 && j % 2 === 1) { y -= 40; s *= 0.86; }
+    const y = 422 + 70 * Math.pow(f, 1.3);
+    let s;
+    if (!big) s = 0.92 + 0.22 * f;
+    else { const gap = (x1 - x0) / Math.max(1, k - 1); s = Math.min(0.9, gap / 150) * (0.95 + 0.1 * f); }
     return { id, x, y, s };
   });
-  layout = [...place(names.slice(0, half), 95, 470), ...place(names.slice(half), 810, 1150)];
+  if (n <= 12) { layout = [...place(names.slice(0, half), l0, l1), ...place(names.slice(half), r0, r1)]; return; }
+  // 13-16 giocatori: due file ben separate (quella davanti più in basso), così nessun cartello viene coperto
+  const L = names.slice(0, half), R = names.slice(half);
+  const row = (list, x0, x1, y, sc) => list.map((id, j) => ({ id, x: list.length === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * j / (list.length - 1), y, s: sc }));
+  const back = a => a.slice(0, 4), front = a => a.slice(4);
+  layout = [
+    ...row(back(L), 85, 480, 428, 0.66), ...row(front(L), 165, 445, 578, 0.72),
+    ...row(back(R), 800, 1160, 428, 0.66), ...row(front(R), 835, 1115, 578, 0.72)
+  ];
 }
 function houseState(id) {
   const p = P(id), dd = S.dd, ph = S.phase;
@@ -559,7 +571,7 @@ function renderHouses() {
   let h = '';
   layout.forEach(({ id, x, y, s }) => {
     const p = P(id), st = houseState(id);
-    const hh = Math.round(175 * s), w = Math.round(hh * .96), sw = Math.round(Math.max(80, 108 * s)), sh = Math.round(sw * .95);
+    const hh = Math.round(175 * s), w = Math.round(hh * .96), sw = Math.round(Math.max(56, 108 * s)), sh = Math.round(sw * .95);
     const fs = p.name.length > 7 ? Math.round(sw * .15) : p.name.length > 5 ? Math.round(sw * .17) : Math.round(sw * .2);
     const sx = Math.round((w - sw) / 2), sy = Math.round(hh - sh * .3), ty = Math.round(sh * .2);
     const filt = night ? 'brightness(1.12) saturate(1.1) drop-shadow(0 0 6px rgba(255,180,90,.7)) drop-shadow(0 10px 12px rgba(0,0,0,.5))' : 'brightness(1.15) saturate(1.1) drop-shadow(0 0 4px rgba(255,200,120,.5)) drop-shadow(0 10px 12px rgba(0,0,0,.35))';
@@ -699,5 +711,5 @@ S.players.forEach(p => { if (!p.bot) p.connected = false; });
 startNet();
 render();
 goto(S.phase);
-window.__S = () => S; // per le prove
+window.__S = () => S; window.__render = () => { render(); renderBadges(); }; // per le prove
 })();
