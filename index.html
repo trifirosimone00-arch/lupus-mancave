@@ -74,6 +74,17 @@
       <label class="row"><input type="checkbox" id="oMitomane"> <span><b>Mitomane</b> <i class="cons">(consigliato da 16 giocatori)</i> – la seconda notte copia il ruolo di qualcuno (lupo, veggente o contadino).</span></label>
       <label class="row"><input type="checkbox" id="oCriceto"> <span><b>Criceto mannaro</b> <i class="cons">(consigliato da 15 giocatori)</i> – gioca da solo: i lupi non lo uccidono, la veggente sì. Se è vivo alla fine vince lui.</span></label>
     </fieldset>
+    <fieldset class="voce" id="mcBox"><legend>Versione del gioco</legend>
+      <label class="row"><input type="radio" name="sMode" id="sModeC"> <span><b>Classica</b> – il Lupus che conoscono tutti.</span></label>
+      <label class="row"><input type="radio" name="sMode" id="sModeM"> <span><b>Mancave</b> <i class="cons">(consigliata da 7 giocatori)</i> – voto segreto, PIN sul telefono e taccuino. Niente personaggi opzionali.</span></label>
+      <small class="nota">Nella Mancave puoi accendere e spegnere queste regole:</small>
+      <label class="row"><input type="checkbox" id="mSindaco"> <span><b>Sindaco</b> <i class="cons">(consigliato da 10 giocatori)</i> – eletto il primo giorno, il suo voto vale doppio. Se muore se ne elegge un altro; quando restate in 5 sparisce.</span></label>
+      <label class="row"><input type="checkbox" id="mSoffiata"> <span><b>Soffiata</b> <i class="cons">(consigliata da 7 giocatori)</i> – dalla seconda notte, uno a caso scopre per chi aveva votato il morto. Può dirlo, tacere o mentire.</span></label>
+      <label class="row"><input type="checkbox" id="mSenza"> <span><b>Senza tracce</b> <i class="cons">(consigliato da 7 giocatori)</i> – una volta a partita i lupi uccidono senza soffiata, ma il gufo la annuncia lo stesso. Serve la soffiata accesa.</span></label>
+      <label class="row"><input type="checkbox" id="mCassaforte"> <span><b>Cassaforte</b> <i class="cons">(consigliata da 8 giocatori)</i> – la chiave è sul telefono di uno del villaggio: se i lupi la trovano di notte, spengono il potere di veggente, guardia o medium.</span></label>
+      <label class="row"><input type="checkbox" id="mScudo"> <span><b>Scudo</b> <i class="cons">(consigliato da 8 giocatori)</i> – ogni giorno uno a caso riceve una missione: se nessuno vota la persona indicata, fino al giorno dopo non può morire.</span></label>
+      <small class="nota" id="mcMsg"></small>
+    </fieldset>
     <fieldset class="voce"><legend>Voce del gufo (ElevenLabs)</legend>
       <label>Indirizzo della cassaforte (Cloudflare) <input type="text" id="sElWorker" placeholder="https://gufo-lupus….workers.dev"></label>
       <small class="nota">Se metti la cassaforte, la chiave qui sotto non serve più.</small>

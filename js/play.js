@@ -18,6 +18,15 @@ const ROLE = {
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
+// ---- Mancave: PIN, taccuino, messaggi segreti ----
+let pinBuf = '', pinMode = null, unlocked = false, vtab = 'carta', lockT = null, safeRole = null, safeDraft = '';
+const pinKey = () => KEY + '-pin', notesKey = () => KEY + '-taccuino', seenKey = () => KEY + '-letti';
+const getPin = () => localStorage.getItem(pinKey());
+const notes = () => { try { return JSON.parse(localStorage.getItem(notesKey()) || '{}'); } catch (e) { return {}; } };
+const saveNote = (n, k, v) => { const o = notes(); o[n] = { ...(o[n] || {}), [k]: v }; localStorage.setItem(notesKey(), JSON.stringify(o)); };
+const lastSeen = () => +(localStorage.getItem(seenKey()) || 0);
+const unread = () => (st && st.mc ? st.mc.msgs.filter(x => x.id > lastSeen()).length : 0);
+function lockLater() { clearTimeout(lockT); lockT = setTimeout(() => { unlocked = false; showCard = false; render(); }, 90000); }
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 if (!room && !DEMO) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
@@ -35,13 +44,15 @@ function onMsg(m) {
   if (m.t === 'late') { st = { phase: 'late' }; render(); return; }
   if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
   if (m.t === 'state') {
-    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; if (m.phase === 'n_inizio') { unlocked = false; showCard = false; safeRole = null; } if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    const before = st && st.mc ? st.mc.msgs.length : 0;
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
+    if (m.mc && m.mc.msgs.length > before && before >= 0 && navigator.vibrate) navigator.vibrate([120, 80, 120]);
     $('pauseP').classList.toggle('hidden', !m.paused);
     render();
   }
 }
-function actsNow(m) { return !!(m.wolf || m.seer || m.guard || m.medium || m.vote || m.bring || m.bvote || (m.speaker && m.speaker.id === m.me.id) || (m.out && m.out.id === m.me.id)); }
+function actsNow(m) { return !!(m.cand || m.mvote || m.speak || m.wolf || m.seer || m.guard || m.medium || m.vote || m.bring || m.bvote || (m.speaker && m.speaker.id === m.me.id) || (m.out && m.out.id === m.me.id)); }
 const left = () => timerEnd ? Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000)) : null;
 const fmt = s => s == null ? '' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 setInterval(() => { document.querySelectorAll('[data-t]').forEach(el => { const s = left(); el.textContent = fmt(s) || (el.tagName === 'B' ? '…' : ''); const t = el.closest('.timer'); if (t) t.classList.toggle('low', s != null && s <= 5); }); }, 250);
@@ -83,8 +94,15 @@ function render() {
     h = `${top('FINE', win ? 'VINCONO I LUPI' : cri ? 'VINCE IL CRICETO' : 'VINCE IL VILLAGGIO', win ? '#C8202A' : '#F2C14A', win ? '#fff' : '#1A1205')}<div class="center"><h2>${win ? 'I lupi hanno vinto' : cri ? 'Il criceto mannaro ha fregato tutti' : 'Il villaggio ha vinto'}</h2>
       <div class="roles">${s.end.roles.map(r => `<div style="opacity:${r.alive ? 1 : .55}"><span>${esc(r.name)}</span><b style="color:${ROLE[r.role].col}">${ROLE[r.role].name}</b></div>`).join('')}</div></div>`;
   }
+  else if (s.vote && s.vote.ghost) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Fantasma, chi voti?', 'Sei morto, ma il tuo voto conta ancora. Segreto, come quello dei vivi. Non parlare!', 'VOTO SEGRETO', '#5A6AA8', '#fff');
+  else if (s.cand) h = s.cand.answered ? `${top(phaseTitle(s), 'SINDACO', '#F2C14A')}<div class="center"><div style="font-size:70px">🎖</div><h2>${s.cand.yes ? 'Ti sei candidato' : 'Non ti candidi'}</h2><p class="note">Aspetta gli altri.</p></div>`
+      : `${top(phaseTitle(s), 'SINDACO', '#F2C14A')}<div class="center"><div style="font-size:70px">🎖</div><h1>Ti candidi a sindaco?</h1><p class="note">Il sindaco vota doppio, e tutti sanno chi è. Ma nessuno sa da che parte sta.</p></div><div class="bottom"><button class="btn big" id="candY">Sì, mi candido</button><button class="btn ghost" id="candN">No, grazie</button></div>`;
+  else if (s.mvote) h = voteScreen(s, s.mvote.options, s.mvote.mine, 'mvote', 'Chi vuoi come sindaco?', 'Voto segreto. Il gufo dirà solo chi ha vinto.', 'ELEZIONE', '#F2C14A', '#1A1205');
+  else if (s.lost) h = `${top(phaseTitle(s), 'CASSAFORTE', '#555', '#fff')}<div class="center"><div style="font-size:72px">🔓</div><h2>Hai perso il tuo potere</h2><p class="note">I lupi hanno aperto la cassaforte. Da adesso, quando il gufo ti chiama, non puoi più fare niente. Rimetti la benda quando te lo dice, e fai finta di niente.</p></div>`;
+  else if (s.speak) h = `${top(phaseTitle(s), 'TOCCA A TE', '#F2C14A')}<div class="center"><span class="muted" style="letter-spacing:1px">PARLA, ${esc(m.name.toUpperCase())}</span><h1>Dì la tua!</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">secondi rimasti</span></div><p class="note">Chi sospetti, e perché? Il voto arriva dopo, in segreto.</p></div><div class="bottom"><button class="btn big" id="done" style="background:#F2C14A">Ho finito</button></div>`;
   else if (s.gvote) h = voteScreen(s, s.gvote.options, s.gvote.mine, 'gvote', 'Fantasma, chi voti?', 'Sei morto, ma il tuo voto conta ancora. Non parlare!', 'VOTO DEI FANTASMI', '#5A6AA8', '#fff');
   else if (!m.alive && ph !== 'reveal') h = `${top(phaseTitle(s), 'SEI FUORI', '#555', '#fff')}<div class="center"><img src="img/casa-distrutta-dipinta.webp" style="height:150px" alt=""><h2>Sei fuori dal gioco</h2><p class="note">La tua casa è bruciata. Da adesso non puoi più parlare né votare: goditi lo spettacolo, senza fare facce!</p></div>`;
+  else if (ph === 'reveal' && s.mc && !getPin()) h = `${top('IL TUO PIN', 'SEGRETO')}${pinPad('Scegli il tuo PIN', 'Quattro cifre. Ti serve per rivedere la carta, il taccuino e i messaggi segreti. Non dirlo a nessuno.')}<p class="muted" style="text-align:center;font-size:13px">Togli il risparmio energetico: di notte il telefono resta acceso sul tavolo.</p>`;
   else if (ph === 'reveal') {
     h = `${top('LA TUA CARTA', 'SEGRETA')}<p class="note" style="text-align:center">Tocca la carta per girarla, senza farti vedere.</p>${cardHtml(m.role, flipped)}
       <div class="bottom"><button class="btn ${m.seen ? 'green' : ''}" id="seen" ${flipped && !m.seen ? '' : 'disabled'}>${m.seen ? '✓ Fatto, aspetta gli altri' : 'Ho visto, nascondi'}</button></div>`;
@@ -93,10 +111,12 @@ function render() {
     const w = s.wolf;
     h = `${top(phaseTitle(s), 'CHAT DEI LUPI', '#E2552B', '#fff')}
       <div class="box wolf"><img src="img/lupo-dipinto.webp" alt=""><div><b>Sei un lupo, ${esc(m.name)}</b><div class="muted" style="color:#F4D2C4">${w.mates.length ? 'Il tuo branco: ' + esc(w.mates.join(', ')) + '.' : 'Sei rimasto solo.'} La chat si cancella all'alba.</div></div></div>
-      <div class="chat" id="chat">${w.chat.map(c => `<div class="msg ${c.me ? 'me' : 'them'}">${c.me ? '' : `<b>${esc(c.from)}</b>`}${esc(c.text)}</div>`).join('') || '<p class="muted" style="text-align:center">Scrivete qui per mettervi d\'accordo.</p>'}</div>
+      <div class="chat" id="chat">${w.chat.map(c => `<div class="msg ${c.gufo ? 'gufo' : c.me ? 'me' : 'them'}">${c.me ? '' : `<b>${esc(c.from)}</b>`}${esc(c.text)}</div>`).join('') || '<p class="muted" style="text-align:center">Scrivete qui per mettervi d\'accordo.</p>'}</div>
+      ${w.back ? '<div class="box red" style="text-align:center"><b>⏰ Tornate al posto! Mancano 10 secondi.</b></div>' : ''}
       ${w.mates.length ? `<div class="send"><input id="msg" maxlength="200" placeholder="Scrivi al branco…" value="${esc(chatDraft)}"><button id="sendB" aria-label="Invia">›</button></div>` : ''}
       <div class="muted" style="font-weight:700;letter-spacing:1px">CHI ELIMINATE STANOTTE?</div>
       <div class="grid3">${w.options.map(o => { const by = w.picks.filter(p => p.target === o.id).map(p => p.who); const on = (wsel || w.myPick) === o.id; return `<button class="opt ${on ? 'sel' : ''}" data-wolf="${esc(o.id)}">${esc(o.name)}<small>${esc(by.length ? by.join(', ') + (w.myPick === o.id ? ' + tu' : '') : (w.myPick === o.id ? 'tu' : ''))}</small></button>`; }).join('')}</div>
+      ${w.mc ? wolfExtras(w) : ''}
       ${wsel && wsel !== w.myPick ? `<button class="btn red" id="wolfOk">Conferma: ${esc((w.options.find(o => o.id === wsel) || {}).name)}</button>` : `<p class="muted" style="text-align:center;margin:0">${w.myPick ? 'Hai confermato ' + esc((w.options.find(o => o.id === w.myPick) || {}).name) + '. Se non scegliete tutti lo stesso, stanotte non muore nessuno.' : 'Tocca un nome e poi conferma. Se non scegliete tutti lo stesso, stanotte non muore nessuno.'}</p>`}`;
   }
   else if (s.mito) {
@@ -126,7 +146,7 @@ function render() {
       `<p class="note">Gli spiriti sussurrano…</p><div class="result" style="background:${md.wolf ? 'rgba(226,85,43,.25)' : 'rgba(63,166,107,.25)'};border:2px solid ${md.wolf ? '#E2552B' : '#3FA66B'}">${esc(md.name)} ${md.wolf ? 'ERA UN LUPO' : 'NON era un lupo'}</div>`}</div>
       <div class="bottom"><button class="btn" id="mok">Ho visto</button></div>`;
   }
-  else if (ph.startsWith('n_')) h = `<div class="sleepBg"></div>${top(phaseTitle(s), 'NOTTE', '#2A3A6E', '#F4E9C8')}<div class="center sleep"><h1>Benda giù</h1><p class="note">Dormi… e speriamo di vederti all'alba.</p></div>${cardLink()}`;
+  else if (ph.startsWith('n_')) h = `<div class="sleepBg"></div>${top(phaseTitle(s), 'NOTTE', '#2A3A6E', '#F4E9C8')}<div class="center sleep"><h1>Benda giù</h1><p class="note">Dormi… e speriamo di vederti all'alba.</p>${s.mc && s.mc.key ? `<div class="keyBox"><span>🔑 CHIAVE DELLA CASSAFORTE</span><b>${esc(s.mc.key)}</b></div>` : ''}</div>${s.mc ? '' : cardLink()}`;
   else if (ph === 'alba') h = `${top(phaseTitle(s), "L'ALBA", '#F2C14A')}<div class="center"><h2>È l'alba!</h2><p class="note">Toglietevi le bende e guardate la TV.</p></div>${cardLink()}`;
   else if (ph === 'd_turni' && s.vote) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Chi voti?', 'Il tuo voto compare subito sulla TV, davanti a tutti.', 'VOTO APERTO', '#3FA66B', '#fff');
   else if (ph === 'd_turni' && s.voting && s.speaker && s.speaker.id !== m.id) h = `${top(phaseTitle(s), 'VOTO APERTO', '#3FA66B', '#fff')}<div class="center"><p class="muted">STA VOTANDO</p><h1>${esc(s.speaker.name)}</h1><p class="note">Guarda la TV: il suo voto si vede subito.</p></div>${cardLink()}`;
@@ -138,7 +158,7 @@ function render() {
     else h = `${top(phaseTitle(s), 'SOSPETTI A TURNO', '#F2C14A')}<div class="center"><p class="muted">ORA PARLA</p><h1>${esc(s.speaker ? s.speaker.name : '…')}</h1><p class="note">${s.suspectOf ? 'Sospetta di <b>' + esc(s.suspectOf) + '</b>' : 'Ascolta bene: chi accusa chi?'}</p></div>${cardLink()}`;
   }
   else if (ph === 'd_discussione') h = `${top(phaseTitle(s), 'DISCUSSIONE', '#F2C14A')}<div class="center"><h1>Discussione libera</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">Tutti contro tutti. Poi si vota.</p></div>${cardLink()}`;
-  else if (s.vote) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Chi vuoi cacciare dal villaggio?', 'Nessuno vede il tuo voto finché il gufo non lo legge.', 'VOTO SEGRETO', '#3FA66B', '#fff');
+  else if (s.vote) h = voteScreen(s, s.vote.options, s.vote.mine, 'vote', 'Chi vuoi cacciare dal villaggio?', s.mc ? 'Voto segreto: il gufo dirà solo i numeri, mai chi ha votato chi.' + (s.mc.iAmMayor ? ' <b>Sei il sindaco: il tuo voto vale doppio.</b>' : '') : 'Nessuno vede il tuo voto finché il gufo non lo legge.', 'VOTO SEGRETO', '#3FA66B', '#fff');
   else if (ph === 'd_lettura') h = `${top(phaseTitle(s), 'ECCO I VOTI', '#E2552B', '#fff')}<div class="center"><h2>Il gufo legge i voti</h2><p class="note">Guarda la TV.</p></div>`;
   else if (s.bring) {
     const b = s.bring;
@@ -163,15 +183,59 @@ function render() {
   }
   else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
 
-  if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
-  // conserva il testo che stai scrivendo e lo scroll della chat
-  const inp = $('msg'), hadFocus = inp && document.activeElement === inp;
-  if (inp) chatDraft = inp.value;
+  if (s.mc && ph !== 'reveal' && ph !== 'fine' && ph !== 'late' && !ph.startsWith('n_')) h = mcBar(s) + h;
+  if (showCard && s.mc) h += vault(s);
+  else if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
+  // conserva il testo che stai scrivendo (chat, taccuino, codice) e lo scroll
+  const inp = $('msg'); if (inp) chatDraft = inp.value;
+  const sc = $('safeCode'); if (sc) safeDraft = sc.value;
+  const act = document.activeElement, actId = act && act.id && (act.tagName === 'INPUT' || act.tagName === 'TEXTAREA') ? act.id : null;
+  const caret = actId ? [act.selectionStart, act.selectionEnd] : null;
+  const vb = document.querySelector('.vbody'), vScroll = vb ? vb.scrollTop : 0;
   A.innerHTML = h;
   bind();
-  if (hadFocus && $('msg')) { const n = $('msg'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+  if (actId && $(actId)) { const n = $(actId); n.focus(); try { n.setSelectionRange(caret[0], caret[1]); } catch (e) {} }
+  const vb2 = document.querySelector('.vbody'); if (vb2) vb2.scrollTop = vScroll;
 }
-function cardLink() { return st && st.me && st.me.alive && st.me.role ? `<div class="bottom"><button class="linkbtn" id="showCard">Rivedi la mia carta</button></div>` : ''; }
+function cardLink() {
+  if (st && st.mc) return `<div class="bottom"><button class="btn ghost" id="showCard">🔒 Carta, taccuino e segreti${unread() ? ' <span class="dotN">' + unread() + '</span>' : ''}</button></div>`;
+  return st && st.me && st.me.alive && st.me.role ? `<div class="bottom"><button class="linkbtn" id="showCard">Rivedi la mia carta</button></div>` : '';
+}
+// barra Mancave in alto: sindaco e messaggi segreti da leggere
+function mcBar(s) {
+  const bits = [];
+  if (s.mc.mayor) bits.push(`🎖 Sindaco: <b>${esc(s.mc.mayor)}</b>${s.mc.iAmMayor ? ' (sei tu, voti doppio)' : ''}`);
+  if (unread()) bits.push(`<button class="newMsg" id="openSecrets">🔔 Hai ${unread() === 1 ? 'un messaggio segreto' : unread() + ' messaggi segreti'}: apri col PIN</button>`);
+  return bits.length ? `<div class="mcbar">${bits.join('')}</div>` : '';
+}
+function pinPad(title, note, extra = '') {
+  return `<div class="pin"><h2>${esc(title)}</h2><p class="note">${note}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${pinBuf.length > i ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="pkeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}">${k}</button>`).join('')}</div>${extra}</div>`;
+}
+// la cassaforte personale: carta, taccuino e messaggi segreti, dietro il PIN
+function vault(s) {
+  if (!unlocked) {
+    const forgot = pinMode === 'reset';
+    return `<div class="mycard">${pinPad(forgot ? 'Scegli un PIN nuovo' : 'Inserisci il tuo PIN', forgot ? 'Quattro cifre.' : (pinMode === 'wrong' ? '<b style="color:#FF8A6A">PIN sbagliato, riprova.</b>' : 'Per vedere carta, taccuino e messaggi segreti.'),
+      `<div style="display:flex;gap:10px;justify-content:center;margin-top:6px"><button class="linkbtn" id="forgotPin">${forgot ? '' : 'Ho dimenticato il PIN'}</button><button class="linkbtn" id="hideCard">Annulla</button></div>`)}</div>`;
+  }
+  const m = s.me, n = notes(), msgs = (s.mc.msgs || []).slice().reverse();
+  const tabs = [['carta', 'La mia carta'], ['taccuino', 'Taccuino'], ['segreti', 'Segreti' + (unread() ? ' (' + unread() + ')' : '')]];
+  let body = '';
+  if (vtab === 'carta') body = m.role && m.alive ? cardHtml(m.role, true) + (s.mc.lost ? '<p class="note" style="text-align:center;color:#FF8A6A">🔓 I lupi hanno aperto la cassaforte: hai perso il tuo potere.</p>' : '') : '<p class="note" style="text-align:center">Sei fuori dal gioco.</p>';
+  if (vtab === 'taccuino') body = `<div class="tacc"><img src="img/taccuino.webp" alt=""><p>I tuoi sospetti, solo per te.</p></div>` + s.players.filter(x => x.id !== m.id).map((x, i) => { const o = n[x.name] || {}; return `<div class="nrow ${x.alive ? '' : 'dead'}"><div class="nhead"><b>${esc(x.name)}</b><span>${['', 'lupo?', 'innocente?'].map(t => `<button class="tag ${o.tag === t ? 'on' : ''} ${t === 'lupo?' ? 'w' : t ? 'g' : ''}" data-tag="${esc(x.name)}" data-v="${t}">${t || '–'}</button>`).join('')}</span></div><textarea id="note_${i}" data-note="${esc(x.name)}" rows="1" placeholder="appunti…">${esc(o.text || '')}</textarea></div>`; }).join('');
+  if (vtab === 'segreti') body = msgs.length ? msgs.map(x => `<div class="secret ${x.id > lastSeen() ? 'new' : ''}"><span>${{ soffiata: '🦉 LA SOFFIATA', missione: '🎯 MISSIONE SEGRETA', scudo: '🛡 LO SCUDO' }[x.kind] || 'SEGRETO'} · giorno ${x.day}</span><p>${esc(x.text)}</p></div>`).join('') : '<p class="note" style="text-align:center">Nessun messaggio segreto, per ora.</p>';
+  return `<div class="mycard vault"><div class="vtabs">${tabs.map(([k, l]) => `<button class="${vtab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div><div class="vbody">${body}</div><button class="btn ghost" id="hideCard" style="max-width:300px">🔒 Chiudi</button></div>`;
+}
+function wolfExtras(w) {
+  let h = '';
+  if (w.senza) h += `<button class="opt ${w.senza.mine ? 'sel' : ''}" id="senzaB" style="flex-direction:column;align-items:flex-start;gap:2px;padding:8px 14px"><span>👣 Senza tracce stanotte ${w.senza.mine ? '✓' : ''}</span><small style="color:#FFB8A0">${w.senza.others.length ? 'L\'ha scelto anche ' + esc(w.senza.others.join(', ')) + '. ' : ''}Niente soffiata, ma il gufo la annuncia lo stesso. Vale solo se lo scegliete tutti. Una volta a partita.</small></button>`;
+  else if (w.senzaUsed) h += '<p class="muted" style="margin:0">👣 Il senza tracce l\'avete già usato.</p>';
+  if (w.safe) h += w.safe.open ? `<p class="muted" style="margin:0">🔓 Cassaforte aperta: ${esc((w.safe.roles.find(r => r.id === w.safe.disabled) || {}).name || '')} non ha più il potere.</p>`
+    : `<div class="box safe"><b>🔐 La cassaforte</b><span class="note" style="margin:0">La chiave è sul telefono di uno del villaggio, sul tavolo. Alzatevi piano, trovatela e scrivete il codice.</span><input id="safeCode" class="codeIn" inputmode="numeric" maxlength="4" placeholder="Codice" value="${esc(safeDraft)}"><div class="grid3">${w.safe.roles.map(r => `<button class="opt ${safeRole === r.id ? 'sel' : ''}" data-srole="${r.id}">${r.name}</button>`).join('')}</div><button class="btn red" id="safeOk" ${safeRole ? '' : 'disabled'}>${safeRole ? 'Apri e spegni il potere' : 'Scegli chi perde il potere'}</button></div>`;
+  if (w.needDone) h += w.done ? '<p class="muted" style="text-align:center;margin:0">Hai finito: aspetta gli altri lupi…</p>' : '<button class="btn" id="wdone">Fatto, torno al posto</button>';
+  return h;
+}
 function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
   if (mine) return `${top(phaseTitle(s), pill, col, fg)}<div class="center"><h2>Hai votato ${esc((opts.find(o => o.id === mine) || {}).name)}</h2><p class="note">Aspetta gli altri. Il gufo leggerà i voti uno alla volta.</p></div>`;
   return `${top(phaseTitle(s), pill, col, fg)}<div><p class="muted" style="margin:0">Ciao ${esc(s.me.name)}</p><h1>${q}</h1><p class="note">${note}</p></div>${optList(opts)}<div class="bottom"><button class="btn" id="voteB" data-kind="${kind}" ${sel ? '' : 'disabled'}>${sel ? 'Conferma: voto ' + esc((opts.find(o => o.id === sel) || {}).name) : 'Scegli un nome'}</button></div>`;
@@ -196,8 +260,32 @@ function bind() {
   document.querySelectorAll('[data-sus]').forEach(b => b.onclick = () => send({ t: 'suspect', target: b.dataset.sus }));
   const so = $('susOk'); if (so) so.onclick = () => { send({ t: 'vote', target: st.turn.suspect }); so.disabled = true; };
   const sn = $('susNone'); if (sn) sn.onclick = () => send({ t: 'suspect', target: null });
-  const sc = $('showCard'); if (sc) sc.onclick = () => { showCard = true; render(); };
-  const hc = $('hideCard'); if (hc) hc.onclick = () => { showCard = false; render(); };
+  const sc = $('showCard'); if (sc) sc.onclick = () => { showCard = true; pinBuf = ''; if (unlocked) lockLater(); render(); };
+  const os = $('openSecrets'); if (os) os.onclick = () => { showCard = true; vtab = 'segreti'; pinBuf = ''; render(); };
+  const hc = $('hideCard'); if (hc) hc.onclick = () => { showCard = false; unlocked = false; pinMode = null; pinBuf = ''; render(); };
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if (k === '⌫') pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k;
+    if (pinBuf.length === 4) {
+      if (!getPin() || pinMode === 'reset') { localStorage.setItem(pinKey(), pinBuf); pinMode = null; if (showCard) { unlocked = true; lockLater(); } }
+      else if (pinBuf === getPin()) { unlocked = true; pinMode = null; lockLater(); }
+      else pinMode = 'wrong';
+      pinBuf = '';
+    }
+    render();
+  });
+  const fp = $('forgotPin'); if (fp) fp.onclick = () => { if (confirm('Vuoi scegliere un PIN nuovo?')) { pinMode = 'reset'; pinBuf = ''; render(); } };
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { vtab = b.dataset.tab; lockLater(); render(); });
+  if (showCard && unlocked && vtab === 'segreti' && st.mc) { const mx = Math.max(0, ...st.mc.msgs.map(x => x.id)); if (mx > lastSeen()) localStorage.setItem(seenKey(), mx); }
+  document.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { saveNote(b.dataset.tag, 'tag', b.dataset.v); lockLater(); render(); });
+  document.querySelectorAll('[data-note]').forEach(t => { t.oninput = () => { saveNote(t.dataset.note, 'text', t.value); lockLater(); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }; t.style.height = 'auto'; t.style.height = (t.scrollHeight || 40) + 'px'; });
+  const cy = $('candY'); if (cy) cy.onclick = () => send({ t: 'cand', yes: true });
+  const cn = $('candN'); if (cn) cn.onclick = () => send({ t: 'cand', yes: false });
+  const sz = $('senzaB'); if (sz) sz.onclick = () => send({ t: 'senza', on: !st.wolf.senza.mine });
+  const wd = $('wdone'); if (wd) wd.onclick = () => send({ t: 'wolfDone' });
+  document.querySelectorAll('[data-srole]').forEach(b => b.onclick = () => { safeRole = b.dataset.srole; render(); });
+  const sci = $('safeCode'); if (sci) sci.oninput = () => safeDraft = sci.value;
+  const so2 = $('safeOk'); if (so2) so2.onclick = () => { if (safeRole) { send({ t: 'safe', code: $('safeCode').value, role: safeRole }); safeDraft = ''; } };
 }
 // schermo sempre acceso durante la partita
 let lock = null;

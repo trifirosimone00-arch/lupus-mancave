@@ -121,5 +121,16 @@ window.LINES = {
   vinconoLupi: [
     "Troppo tardi. Il villaggio è caduto, e stanotte la luna è dei lupi."
   ],
-  carteFinali: ["Ed ecco, finalmente, chi era chi."]
+  carteFinali: ["Ed ecco, finalmente, chi era chi."],
+  // ---- versione Mancave ----
+  soffiata: ["Stanotte qualcuno ha ricevuto una soffiata.", "Una voce nella notte: qualcuno ha ricevuto una soffiata."],
+  sindacoCandidature: ["Il villaggio ha bisogno di un sindaco. Chi vuole candidarsi, lo dica sul telefono."],
+  sindacoNessuno: ["Nessuno si è candidato. Allora votate tra tutti, in segreto."],
+  sindacoCandidati: ["Si sono candidati {lista}. Votate in segreto sul telefono."],
+  sindacoEletto: ["Il nuovo sindaco è {nome}. Il suo voto vale doppio. Ma nessuno sa da che parte sta."],
+  sindacoMorto: ["Il villaggio è senza sindaco. Oggi se ne elegge un altro."],
+  sindacoVia: ["Siamo rimasti in pochi: il sindaco non serve più. Da adesso ogni voto vale uno."],
+  turniMC: ["Ora, a turno, ognuno dica la sua. Niente voti per adesso: si vota dopo, in segreto.", "Giro di parola. Uno alla volta: chi è il lupo, secondo voi? Il voto arriva dopo, in segreto."],
+  votoMC: ["È il momento del voto. Segreto, sul telefono. Io dirò solo i numeri, mai chi ha votato chi."],
+  scudoSalva: ["{nome} aveva uno scudo! Il voto non lo tocca: oggi non esce nessuno."]
 };
