@@ -45,6 +45,25 @@
     <label>Secondi per votare <input type="number" id="sVote" min="10" max="120"></label>
     <label>Secondi per l'ultima parola <input type="number" id="sLast" min="5" max="60"></label>
     <label>Stacco di notte tra un ruolo e l'altro (secondi) <input type="number" id="sGap" min="0" max="30"></label>
+    <fieldset class="voce"><legend>Ruoli</legend>
+      <table class="legenda">
+        <tr><th>Giocatori</th><th>Lupi</th><th>Veggente</th><th>Guardia</th><th>Medium</th></tr>
+        <tr><td>4–5</td><td>1</td><td>✓</td><td>–</td><td>–</td></tr>
+        <tr><td>6</td><td>1</td><td>✓</td><td>✓</td><td>–</td></tr>
+        <tr><td>7–11</td><td>2</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>12–15</td><td>3</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>16</td><td>4</td><td>✓</td><td>✓</td><td>✓</td></tr>
+      </table>
+      <small class="nota">Tutti gli altri sono contadini.</small>
+      <label class="row"><input type="checkbox" id="sRolesManual"> Scelgo io i ruoli (altrimenti automatici, come in tabella)</label>
+      <div id="sRolesBox">
+        <label>Lupi <input type="number" id="sMWolves" min="1" max="5"></label>
+        <label class="row"><input type="checkbox" id="sMSeer"> Veggente</label>
+        <label class="row"><input type="checkbox" id="sMGuard"> Guardia</label>
+        <label class="row"><input type="checkbox" id="sMMedium"> Medium</label>
+        <small class="nota" id="sRolesMsg"></small>
+      </div>
+    </fieldset>
     <fieldset class="voce"><legend>Voce del gufo (ElevenLabs)</legend>
       <label>Chiave API <input type="password" id="sElKey" autocomplete="off" placeholder="resta solo su questo computer"></label>
       <label>Nome o ID della voce <input type="text" id="sElVoice" placeholder="Gufo"></label>

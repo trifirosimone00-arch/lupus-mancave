@@ -8,11 +8,12 @@ const IMG = { lupo: 'img/lupo-dipinto.webp', veggente: 'img/veggente-dipinto.web
 const ROLE_NAME = { lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
 const ROLE_COL = { lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
 const BOT_NAMES = ['Bruno', 'Carla', 'Dario', 'Elisa', 'Franco', 'Greta', 'Ivo', 'Lina', 'Mauro', 'Nina', 'Otto', 'Paola', 'Rino', 'Tea', 'Ugo'];
-const DEFAULTS = { gapSec: 8, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
+const DEFAULTS = { v: 2, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
 const SAVE_KEY = 'lupus-mancave-host-v1';
 
 // ---------------- STATO ----------------
 let S = load() || fresh();
+if (!S.settings.v) { S.settings = { ...DEFAULTS, ...S.settings, v: 2, gapSec: 3 }; }
 function fresh(room) {
   return { room: room || makeRoom(), phase: 'lobby', settings: { ...DEFAULTS, ...((load() || {}).settings || {}) }, players: [],
     night: 0, day: 0, nd: null, dd: null, lastGuard: null, lastOut: null, owl: '', timer: null, countdown: 0, winner: null, deadTonight: null };
@@ -141,13 +142,24 @@ function goto(phase) { FLOW++; S.phase = phase; S.timer = null; S.countdown = 0;
 const PH = {};
 PH.lobby = async () => { AUDIO.startMusic('notte'); };
 
+// quanti lupi e ruoli speciali: automatici (tabella) oppure scelti a mano nelle impostazioni
+function rolePlan(n, st = S.settings) {
+  if (!st.rolesManual) {
+    const wolves = n <= 6 ? 1 : n <= 11 ? 2 : n <= 15 ? 3 : 4;
+    const r = Array(wolves).fill('lupo');
+    if (n >= 4) r.push('veggente'); if (n >= 6) r.push('guardia'); if (n >= 7) r.push('medium');
+    return { roles: r, note: '' };
+  }
+  // a mano: i lupi devono essere meno della metà, sennò vincono subito
+  const maxW = Math.max(1, Math.floor((n - 1) / 2) - 1);
+  const wolves = Math.max(1, Math.min(st.mWolves || 1, maxW));
+  const r = Array(wolves).fill('lupo');
+  [['mSeer', 'veggente'], ['mGuard', 'guardia'], ['mMedium', 'medium']].forEach(([k, role]) => { if (st[k] && r.length < n) r.push(role); });
+  return { roles: r, note: wolves !== st.mWolves ? `Con ${n} giocatori i lupi possono essere al massimo ${maxW}: ne metto ${wolves}.` : '' };
+}
 function assignRoles() {
   const n = S.players.length;
-  const wolves = n <= 6 ? 1 : n <= 11 ? 2 : n <= 15 ? 3 : 4;
-  const roles = Array(wolves).fill('lupo');
-  if (n >= 4) roles.push('veggente');
-  if (n >= 6) roles.push('guardia');
-  if (n >= 7) roles.push('medium');
+  const roles = rolePlan(n).roles;
   while (roles.length < n) roles.push('contadino');
   const sh = shuffle(roles);
   S.players.forEach((p, i) => { p.role = sh[i]; p.alive = true; p.seen = !!p.bot; });
@@ -193,7 +205,7 @@ async function roleStep(fid, role, key, sec, cond) {
 // stacco tra un ruolo e l'altro: solo notte, musica e qualche verso, nessun nome
 function stacco(dest) { S.nd.after = dest; goto('n_stacco'); }
 PH.n_stacco = async fid => {
-  const gap = (S.settings.gapSec ?? 8) * 1000;
+  const gap = (S.settings.gapSec ?? 3) * 1000;
   setTimeout(() => { if (live(fid) && !paused) AUDIO.sfx('gufo'); }, Math.max(500, gap / 2 - 500));
   await sleep(gap); if (live(fid)) goto(S.nd.after || 'alba');
 };
@@ -717,17 +729,29 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sElKey').value = AUDIO.voiceSettings.key; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 8; $('sTest').checked = s.test; $('sBots').value = s.bots;
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
-  s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 8);
-  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); }
+  s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
+function rolesUi() {
+  const lobby = S.phase === 'lobby';
+  ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium'].forEach(id => $(id).disabled = !lobby);
+  $('sRolesBox').classList.toggle('off', !$('sRolesManual').checked);
+  const n = S.players.filter(p => !p.bot).length + ($('sTest').checked ? (parseInt($('sBots').value, 10) || 0) : 0);
+  const st = { rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
+  if (!lobby) { $('sRolesMsg').textContent = 'I ruoli si cambiano solo prima di iniziare.'; return; }
+  if (n < 4) { $('sRolesMsg').textContent = 'Con almeno 4 giocatori ti dico come vengono i ruoli.'; return; }
+  const plan = rolePlan(n, st), c = r => plan.roles.filter(x => x === r).length;
+  $('sRolesMsg').textContent = `Con ${n} giocatori: ${c('lupo')} lupi, ${['veggente', 'guardia', 'medium'].filter(c).join(', ') || 'nessun ruolo speciale'}, ${n - plan.roles.length} contadini. ${plan.note}`;
+}
+['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
 $('sElTest').onclick = async () => {
   AUDIO.init(); AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim());
   $('sElMsg').textContent = 'Provo…';
