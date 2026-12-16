@@ -8,7 +8,7 @@ const IMG = { lupo: 'img/lupo-dipinto.webp', veggente: 'img/veggente-dipinto.web
 const ROLE_NAME = { lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
 const ROLE_COL = { lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
 const BOT_NAMES = ['Bruno', 'Carla', 'Dario', 'Elisa', 'Franco', 'Greta', 'Ivo', 'Lina', 'Mauro', 'Nina', 'Otto', 'Paola', 'Rino', 'Tea', 'Ugo'];
-const DEFAULTS = { turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
+const DEFAULTS = { gapSec: 8, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
 const SAVE_KEY = 'lupus-mancave-host-v1';
 
 // ---------------- STATO ----------------
@@ -170,7 +170,7 @@ PH.n_lupi = async fid => {
   const agreed = () => { const w = wolvesAlive(); if (!w.length) return true; const picks = w.map(x => S.nd.wolfPicks[x.id]); return picks.every(t => t && t === picks[0]); };
   await waitFor(S.settings.chatSec, agreed, { graceMs: 2500, tick: true });
   if (!live(fid)) return;
-  await say('lupiFine'); if (live(fid)) goto(next('n_lupi'));
+  await say('lupiFine'); if (live(fid)) stacco(next('n_lupi'));
 };
 const NIGHT_ORDER = ['n_lupi', 'n_veggente', 'n_guardia', 'n_medium', 'alba'];
 function next(ph) { let i = NIGHT_ORDER.indexOf(ph) + 1; while (i < NIGHT_ORDER.length - 1) { const r = { n_veggente: 'veggente', n_guardia: 'guardia', n_medium: 'medium' }[NIGHT_ORDER[i]]; if (hasRole(r)) break; i++; } return NIGHT_ORDER[i]; }
@@ -179,15 +179,22 @@ async function roleStep(fid, role, key, sec, cond) {
   AUDIO.sfx('gufo');
   await say(key); if (!live(fid)) return false;
   const actor = roleAlive(role);
-  if (!actor) { await sleep(7000 + Math.random() * 5000); return live(fid); } // finto: nessuno capisce che è morto
+  if (!actor) { await sleep(10000 + Math.random() * 5000); if (!live(fid)) return false; await say(key + 'Fine'); return live(fid); } // finto: tempo e frasi uguali, nessuno capisce che è morto
   botsRole(fid, role);
   await waitFor(sec, cond, { graceMs: role === 'veggente' ? 4500 : 1500 });
   if (!live(fid)) return false;
   await say(key + 'Fine'); return live(fid);
 }
-PH.n_veggente = async fid => { if (await roleStep(fid, 'veggente', 'veggente', 25, () => !!S.nd.seerTarget)) goto(next('n_veggente')); };
-PH.n_guardia = async fid => { if (await roleStep(fid, 'guardia', 'guardia', 20, () => !!S.nd.guardTarget)) goto(next('n_guardia')); };
-PH.n_medium = async fid => { if (await roleStep(fid, 'medium', 'medium', 15, () => S.nd.mediumOk)) goto('alba'); };
+// stacco tra un ruolo e l'altro: solo notte, musica e qualche verso, nessun nome
+function stacco(dest) { S.nd.after = dest; goto('n_stacco'); }
+PH.n_stacco = async fid => {
+  const gap = (S.settings.gapSec ?? 8) * 1000;
+  setTimeout(() => { if (live(fid) && !paused) AUDIO.sfx('gufo'); }, Math.max(500, gap / 2 - 500));
+  await sleep(gap); if (live(fid)) goto(S.nd.after || 'alba');
+};
+PH.n_veggente = async fid => { if (await roleStep(fid, 'veggente', 'veggente', 25, () => !!S.nd.seerTarget)) stacco(next('n_veggente')); };
+PH.n_guardia = async fid => { if (await roleStep(fid, 'guardia', 'guardia', 20, () => !!S.nd.guardTarget)) stacco(next('n_guardia')); };
+PH.n_medium = async fid => { if (await roleStep(fid, 'medium', 'medium', 15, () => S.nd.mediumOk)) stacco('alba'); };
 
 PH.alba = async fid => {
   AUDIO.startMusic('giorno'); AUDIO.sfx('campana');
@@ -445,7 +452,7 @@ function broadcastTimer() { if (!net) return; for (const [, c] of connOf) net.se
 function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); $('stage').style.transform = `scale(${s})`; }
 addEventListener('resize', fit); fit();
 
-const NIGHT_PH = ['lobby', 'reveal', 'n_inizio', 'n_lupi', 'n_veggente', 'n_guardia', 'n_medium'];
+const NIGHT_PH = ['lobby', 'reveal', 'n_inizio', 'n_stacco', 'n_lupi', 'n_veggente', 'n_guardia', 'n_medium'];
 function isNight() { return NIGHT_PH.includes(S.phase) || (S.phase === 'fine' && S.winner === 'lupi'); }
 function fmt(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
@@ -454,7 +461,7 @@ function headerInfo() {
   const N = 'NOTTE ' + S.night, G = 'GIORNO ' + S.day;
   const m = {
     lobby: ['LUPUS', 'IN ATTESA DEI GIOCATORI', '#F29A3A', '#1A1205'], reveal: ['LE CARTE', 'GUARDATE IL VOSTRO RUOLO' + t, '#F29A3A', '#1A1205'],
-    n_inizio: [N, 'BENDE GIÙ', '#F29A3A', '#1A1205'], n_lupi: [N, 'I LUPI STANNO SCEGLIENDO' + t, '#F29A3A', '#1A1205'],
+    n_inizio: [N, 'BENDE GIÙ', '#F29A3A', '#1A1205'], n_stacco: [N, 'IL VILLAGGIO DORME', '#2A3A6E', '#F4E9C8'], n_lupi: [N, 'I LUPI STANNO SCEGLIENDO' + t, '#F29A3A', '#1A1205'],
     n_veggente: [N, 'LA VEGGENTE GUARDA' + t, '#B58CFF', '#1A0F30'], n_guardia: [N, 'LA GUARDIA PROTEGGE' + t, '#5EA2FF', '#0A1630'],
     n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
     d_turni: [G, 'SOSPETTI A TURNO', '#F2C14A', '#1A1205'], d_discussione: [G, 'DISCUSSIONE' + t, '#F2C14A', '#1A1205'],
@@ -673,13 +680,13 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sTest').checked = s.test; $('sBots').value = s.bots;
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sGap').value = s.gapSec ?? 8; $('sTest').checked = s.test; $('sBots').value = s.bots;
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
-  s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15);
+  s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 8);
   if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); }
   $('settings').classList.add('hidden'); changed();
 };

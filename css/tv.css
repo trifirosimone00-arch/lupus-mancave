@@ -12,11 +12,11 @@ html,body{margin:0;height:100%;background:#05070f;overflow:hidden;font-family:In
 #owlWrap{position:absolute;left:975px;top:8px;width:160px;height:200px;z-index:700;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55))}
 #owlWrap img{position:absolute;left:0;top:0;width:160px;height:auto}
 /* il ramo sta fermo: e' la parte bassa dell'immagine */
-.owlBranch{clip-path:inset(71.4% 0 0 0)}
+.owlBranch{clip-path:polygon(0.0% 64.8%,26.7% 64.8%,28.2% 69.5%,44.5% 69.5%,44.5% 71.4%,69.7% 71.4%,71.2% 75.7%,100.0% 75.7%,100.0% 100.0%,0.0% 100.0%)}
 /* il gufo si muove sopra il ramo, perno sulle zampe */
-#owl{position:absolute;inset:0;clip-path:inset(0 0 28.6% 0);transform-origin:50% 142px;animation:bob 4.5s ease-in-out infinite}
+#owl{position:absolute;inset:0;clip-path:polygon(0.0% 0.0%,100.0% 0.0%,100.0% 75.7%,71.2% 75.7%,69.7% 71.4%,44.5% 71.4%,44.5% 69.5%,28.2% 69.5%,26.7% 64.8%,0.0% 64.8%);transform-origin:50% 142px;animation:bob 4.5s ease-in-out infinite}
 #owl.talk{animation:talk .45s ease-in-out infinite}
-@keyframes bob{0%,100%{transform:rotate(0) scaleY(1)}25%{transform:rotate(-2deg) scaleY(1.01)}50%{transform:rotate(0) scaleY(1.025)}75%{transform:rotate(2deg) scaleY(1.01)}}
+@keyframes bob{0%,100%{transform:rotate(0) scaleY(1)}25%{transform:rotate(-1.5deg) scaleY(1.01)}50%{transform:rotate(0) scaleY(1.02)}75%{transform:rotate(1.5deg) scaleY(1.01)}}
 @keyframes talk{0%,100%{transform:scale(1)}50%{transform:scale(1.03,1.06)}}
 /* palpebre: il gufo sbatte gli occhi */
 .lid{position:absolute;border-radius:50%;background:radial-gradient(ellipse at 50% 30%,#D98A3D 0%,#A85A22 70%,#6E3613 100%);transform:scaleY(0);transform-origin:50% 0;animation:blink 5s infinite}
