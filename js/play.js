@@ -90,7 +90,7 @@ function render() {
       ${w.mates.length ? `<div class="send"><input id="msg" maxlength="200" placeholder="Scrivi al branco…" value="${esc(chatDraft)}"><button id="sendB" aria-label="Invia">›</button></div>` : ''}
       <div class="muted" style="font-weight:700;letter-spacing:1px">CHI ELIMINATE STANOTTE?</div>
       <div class="grid3">${w.options.map(o => { const by = w.picks.filter(p => p.target === o.id).map(p => p.who); const on = (wsel || w.myPick) === o.id; return `<button class="opt ${on ? 'sel' : ''}" data-wolf="${esc(o.id)}">${esc(o.name)}<small>${esc(by.length ? by.join(', ') + (w.myPick === o.id ? ' + tu' : '') : (w.myPick === o.id ? 'tu' : ''))}</small></button>`; }).join('')}</div>
-      ${wsel && wsel !== w.myPick ? `<button class="btn red" id="wolfOk">Conferma: ${esc((w.options.find(o => o.id === wsel) || {}).name)}</button>` : `<p class="muted" style="text-align:center;margin:0">${w.myPick ? 'Hai confermato ' + esc((w.options.find(o => o.id === w.myPick) || {}).name) + '. Dovete scegliere tutti lo stesso nome.' : 'Tocca un nome e poi conferma. Dovete scegliere tutti lo stesso.'}</p>`}`;
+      ${wsel && wsel !== w.myPick ? `<button class="btn red" id="wolfOk">Conferma: ${esc((w.options.find(o => o.id === wsel) || {}).name)}</button>` : `<p class="muted" style="text-align:center;margin:0">${w.myPick ? 'Hai confermato ' + esc((w.options.find(o => o.id === w.myPick) || {}).name) + '. Se non scegliete tutti lo stesso, stanotte non muore nessuno.' : 'Tocca un nome e poi conferma. Se non scegliete tutti lo stesso, stanotte non muore nessuno.'}</p>`}`;
   }
   else if (s.seer) {
     const v = s.seer;

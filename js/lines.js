@@ -48,11 +48,12 @@ window.LINES = {
     "Il villaggio piange {nome}. Qualcuno, qui in mezzo, sa benissimo chi è stato."
   ],
   salvato: [
-    "Stanotte nessuno è morto. Qualcuno ha vegliato bene sul villaggio.",
-    "Miracolo: tutti vivi! I lupi sono tornati a casa a pancia vuota."
+    "Stanotte nessuno è morto. Il villaggio si sveglia tutto intero.",
+    "Miracolo: tutti vivi! Stanotte nessuna casa è bruciata."
   ],
   nessunaPreda: [
-    "Stanotte i lupi non si sono messi d'accordo. Nessuno è morto."
+    "Stanotte nessuno è morto. Il villaggio si sveglia tutto intero.",
+    "Miracolo: tutti vivi! Stanotte nessuna casa è bruciata."
   ],
   turni: [
     "Ora, a turno, ognuno dica chi sospetta e perché. Niente voti, solo accuse.",

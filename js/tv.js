@@ -201,7 +201,8 @@ PH.alba = async fid => {
   // chi muore stanotte
   const w = wolvesAlive(), picks = w.map(x => S.nd.wolfPicks[x.id]).filter(Boolean);
   let target = null;
-  if (picks.length) { const c = {}; picks.forEach(t => c[t] = (c[t] || 0) + 1); const mx = Math.max(...Object.values(c)); target = rnd(Object.keys(c).filter(k => c[k] === mx)); }
+  // i lupi devono essere tutti d'accordo: se no, stanotte non muore nessuno
+  if (w.length && picks.length === w.length && picks.every(t => t === picks[0])) target = picks[0];
   S.lastGuard = S.nd.guardTarget || null;
   S.deadTonight = null;
   S.day++;
