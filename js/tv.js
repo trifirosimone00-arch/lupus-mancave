@@ -663,10 +663,13 @@ function renderCenter() {
     </div></div>`;
   }
   if (S.phase === 'fine') {
-    key += S.winner;
-    const n = S.players.length, cw = Math.min(112, Math.floor((1100 - 10 * (n - 1)) / Math.min(n, 9)));
-    h = `<div class="endTitle" style="color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : 'VINCE IL VILLAGGIO'}</div><div class="cards">` +
-      S.players.map(p => `<div class="card" style="width:${cw}px;background:${ROLE_COL[p.role][0]};border-color:${ROLE_COL[p.role][1]};opacity:${p.alive ? 1 : .55}"><img src="${IMG[p.role]}" alt=""><b>${ROLE_NAME[p.role]}</b><span>${esc(p.name)}</span></div>`).join('') + `</div>`;
+    key += S.winner + S.players.map(p => p.name + p.alive).join();
+    // tutte le carte devono stare tra il titolo e le scritte del gufo: righe e misure calcolate sul numero di giocatori
+    const n = S.players.length, cols = n <= 8 ? n : Math.ceil(n / 2), rows = Math.ceil(n / cols);
+    const cw = Math.min(118, Math.floor((1120 - 10 * (cols - 1)) / cols)), ch = rows === 1 ? 200 : 168, ih = rows === 1 ? 110 : 84;
+    const top = rows === 1 ? 290 : 225;
+    h = `<div class="endTitle" style="top:${rows === 1 ? 150 : 110}px;color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : 'VINCE IL VILLAGGIO'}</div><div class="cards" style="top:${top}px;grid-template-columns:repeat(${cols},${cw}px)">` +
+      S.players.map(p => `<div class="card" style="width:${cw}px;height:${ch}px;background:${ROLE_COL[p.role][0]};border-color:${ROLE_COL[p.role][1]};opacity:${p.alive ? 1 : .55}"><img src="${IMG[p.role]}" style="height:${ih}px" alt=""><b style="font-size:${cw < 100 ? 11 : 13}px">${ROLE_NAME[p.role]}</b><span>${esc(p.name)}</span></div>`).join('') + `</div>`;
   }
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;

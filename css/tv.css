@@ -65,8 +65,9 @@ html,body{margin:0;height:100%;background:#05070f;overflow:hidden;font-family:In
 .lobby .test{display:inline-block;margin-left:12px;font-size:14px;color:#9AE6B4;font-weight:700}
 /* fine */
 .endTitle{position:absolute;left:50%;top:150px;transform:translateX(-50%);font-family:Cinzel,serif;font-weight:800;font-size:56px;letter-spacing:3px;text-shadow:0 4px 20px rgba(0,0,0,.9);white-space:nowrap;z-index:850}
-.cards{position:absolute;left:50%;top:290px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:14px;border-radius:20px;background:rgba(12,10,24,.8);border:1px solid rgba(242,154,58,.5);z-index:850;max-width:1180px}
-.card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;border:2px solid}
+.cards{position:absolute;left:50%;top:290px;transform:translateX(-50%);display:grid;justify-content:center;gap:10px;padding:14px;border-radius:20px;background:rgba(12,10,24,.8);border:1px solid rgba(242,154,58,.5);z-index:850;max-width:1180px}
+.card{box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 4px;border-radius:12px;border:2px solid;text-align:center}
+.card b,.card span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .card img{height:96px;width:auto;object-fit:contain}
 .card b{font-family:Cinzel,serif;font-size:13px}
 .card span{font-size:14px;font-weight:700}
