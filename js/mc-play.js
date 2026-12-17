@@ -29,6 +29,7 @@ const unread = () => (st && st.mc ? st.mc.msgs.filter(x => x.id > lastSeen()).le
 function lockLater() {} // il PIN si attiva solo di notte: di giorno, una volta sbloccato, resta aperto
 let showNotes = false;
 const dayPh = ph => ph === 'alba' || ph.startsWith('d_');
+const nightAct = s => !!(s.seer || s.guard || s.medium || s.wolf); // di notte, mentre usi il tuo potere
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 if (!room && !DEMO) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
@@ -46,7 +47,7 @@ function onMsg(m) {
   if (m.t === 'late') { st = { phase: 'late' }; render(); return; }
   if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
   if (m.t === 'state') {
-    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; if (m.phase === 'n_inizio') { unlocked = false; showCard = false; showNotes = false; safeRole = null; pinBuf = ''; pinMode = null; } if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; showNotes = false; if (m.phase === 'n_inizio') { unlocked = false; showCard = false; showNotes = false; safeRole = null; pinBuf = ''; pinMode = null; } if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
     const before = st && st.mc ? st.mc.msgs.length : 0;
     // quando tocca a te (voto, candidatura, notte del tuo ruolo...) il telefono chiude da solo carta e taccuino e mostra cosa fare
     if (actsNow(m) && !(st && actsNow(st))) { showCard = false; showNotes = false; }
@@ -191,8 +192,8 @@ function render() {
   if (s.mc && ph !== 'reveal' && ph !== 'fine' && ph !== 'late' && !ph.startsWith('n_')) h = mcBar(s) + h;
   if (s.mc && !unlocked && dayPh(ph) && getPin()) h = `${top(phaseTitle(s), 'BUONGIORNO', '#F2C14A')}<div class="mycard lockDay">${pinPad('Buongiorno! Sblocca il telefono', pinMode === 'reset' ? 'Scegli un PIN nuovo, quattro cifre.' : pinMode === 'wrong' ? '<b style="color:#FF8A6A">PIN sbagliato, riprova.</b>' : 'Di notte il telefono si è bloccato. Metti il tuo PIN: resta aperto per tutto il giorno.', `<div style="display:flex;justify-content:center;margin-top:6px"><button class="linkbtn" id="forgotPin">${pinMode === 'reset' ? '' : 'Ho dimenticato il PIN'}</button></div>`)}</div>`;
   else if (showCard && s.mc) h += vault(s);
-  else if (showNotes && s.mc && dayPh(ph)) h += notesPanel(s);
-  else if (s.mc && s.me && dayPh(ph)) h += `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>`;
+  else if (showNotes && s.mc && (dayPh(ph) || nightAct(s))) h += notesPanel(s);
+  else if (s.mc && s.me && (dayPh(ph) || nightAct(s))) h += `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>`;
   else if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
   // conserva il testo che stai scrivendo (chat, taccuino, codice) e lo scroll
   const inp = $('msg'); if (inp) chatDraft = inp.value;

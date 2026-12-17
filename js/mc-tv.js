@@ -263,9 +263,9 @@ async function roleStep(fid, role, key, sec, cond) {
   AUDIO.sfx('gufo');
   await say(key); if (!live(fid)) return false;
   const actor = role === 'mitomane' ? S.players.find(p => p.alive && p.wasMito && !p.mitoDone) : roleAlive(role);
-  if (!actor || lostPower(role)) { await sleep(10000 + Math.random() * 5000); if (!live(fid)) return false; await say(key + 'Fine'); return live(fid); } // finto: tempo e frasi uguali, nessuno capisce che è morto
+  if (!actor || lostPower(role)) { await sleep(14000 + Math.random() * 6000); if (!live(fid)) return false; await say(key + 'Fine'); return live(fid); } // finto: tempo e frasi uguali, nessuno capisce che è morto
   botsRole(fid, role);
-  await waitFor(sec, cond, { graceMs: role === 'veggente' ? 4500 : 1500 });
+  await waitFor(sec, cond, { graceMs: ['veggente', 'medium', 'mitomane'].includes(role) ? 10000 : 4000 }); // qualche secondo per segnarsi tutto sul taccuino
   if (!live(fid)) return false;
   await say(key + 'Fine'); return live(fid);
 }
@@ -321,7 +321,7 @@ async function mcDawn(fid, victim, senzaChosen) {
       secret(wit.id, 'soffiata', lv ? `Prima di morire, ${name(victim)} aveva votato ${name(lv)}.` : `${name(victim)}, ieri, non aveva votato nessuno.`);
     }
     AUDIO.sfx('gufo'); await say('soffiata'); if (!live(fid)) return false;
-  }
+  } else if (mcOpt('soffiata') && S.night >= 2) { AUDIO.sfx('gufo'); await say('soffiataNiente'); if (!live(fid)) return false; }
   // il gufo racconta com'è andato l'assalto alla cassaforte di stanotte (senza dire quale potere è stato spento)
   if (mc.safe && mc.safe.night === S.night && !mc.safe.told) {
     mc.safe.told = true; AUDIO.sfx('gong');
@@ -433,6 +433,7 @@ PH.d_sindaco = async fid => {
       alive().filter(p => p.bot).forEach(p => botLater(fid, 2000 + Math.random() * 6000, () => { const o = opts.filter(x => x !== p.id); if (o.length) act(p.id, { t: 'mvote', target: rnd(o) }); }));
       await waitFor(S.settings.voteSec, () => alive().every(p => mc.el.votes[p.id] || !opts.some(o => o !== p.id)), { tick: true });
       if (!live(fid)) return;
+      if (!(await forceVotes(fid, mc.el.votes, 'mvote', p => opts.filter(o => o !== p.id)))) return; // votare il sindaco è obbligatorio
       const c = {}; Object.values(mc.el.votes).forEach(t => c[t] = (c[t] || 0) + 1);
       const mx = Math.max(0, ...Object.values(c)), top = opts.filter(o => mx > 0 && c[o] === mx);
       if (top.length === 1) winner = top[0];

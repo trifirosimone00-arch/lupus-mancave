@@ -29,7 +29,7 @@ function notesPanel(s) {
     s.players.filter(x => x.id !== s.me.id).map((x, i) => { const o = n[x.name] || {}; return `<div class="nrow ${x.alive ? '' : 'dead'}"><div class="nhead"><b>${esc(x.name)}</b><span>${['', 'lupo?', 'innocente?'].map(t => `<button class="tag ${o.tag === t ? 'on' : ''} ${t === 'lupo?' ? 'w' : t ? 'g' : ''}" data-tag="${esc(x.name)}" data-v="${t}">${t || '–'}</button>`).join('')}</span></div><textarea id="note_${i}" data-note="${esc(x.name)}" rows="1" placeholder="appunti…">${esc(o.text || '')}</textarea></div>`; }).join('') +
     `</div><button class="btn ghost" id="closeNotes" style="max-width:300px">Chiudi il taccuino</button></div>`;
 }
-const notesFab = s => (s && s.me && !['lobby', 'late', 'reveal', 'fine'].includes(s.phase) && !s.phase.startsWith('n_')) ? `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>` : '';
+const notesFab = s => (s && s.me && !['lobby', 'late', 'reveal', 'fine'].includes(s.phase) && (!s.phase.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.mito || s.wolf)) ? `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>` : '';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 if (!room && !DEMO) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
@@ -48,7 +48,7 @@ function onMsg(m) {
   if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
   if (m.t === 'state') {
     if (actsNow(m) && !(st && actsNow(st))) showNotes = false;
-    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; showNotes = false; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
     if (m.game && (!st || st.game !== m.game)) Object.keys(localStorage).filter(k => k.startsWith(KEY + '-taccuino') && k !== KEY + '-taccuino-' + m.game).forEach(k => localStorage.removeItem(k));
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
     $('pauseP').classList.toggle('hidden', !m.paused);
@@ -177,7 +177,7 @@ function render() {
   }
   else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
 
-  if (showNotes && !ph.startsWith('n_')) h += notesPanel(s); else if (!showCard) h += notesFab(s);
+  if (showNotes && (!ph.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.mito || s.wolf)) h += notesPanel(s); else if (!showCard) h += notesFab(s);
   if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
   // conserva il testo che stai scrivendo e lo scroll della chat
   const inp = $('msg'); if (inp) chatDraft = inp.value;
