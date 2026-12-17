@@ -17,6 +17,7 @@ const ROLE = {
   civetta: { img: 'img/civetta-dipinto.webp', name: 'CIVETTA', col: '#9FC9F0', bg: '#14263A', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte, dalla prima, indichi una persona: il giorno dopo finisce per forza al faccia a faccia, oltre ai più votati." }
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
+let peek = false; // la carta rivista si mostra coperta: si gira solo toccandola
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
 // ---- Mancave: PIN, taccuino, messaggi segreti ----
 let pinBuf = '', pinMode = null, unlocked = false, vtab = 'carta', lockT = null, safeRole = null, safeDraft = '';
@@ -82,6 +83,7 @@ function cardHtml(role, on) {
 function phaseTitle(s) { return s.phase.startsWith('n_') || s.phase === 'reveal' ? 'NOTTE ' + (s.night || 1) : s.phase === 'fine' ? 'FINE' : 'GIORNO ' + s.day; }
 
 function render() {
+  if (!showCard) peek = false; // quando chiudi, la carta torna coperta
   if (FAB.active) { FAB.pending = true; return; } // mentre sposti la nuvoletta non ridisegno
   const A = $('app');
   if (!me) {
@@ -196,7 +198,7 @@ function render() {
   else if (showCard && s.mc) h += vault(s);
   else if (showNotes && s.mc && (dayPh(ph) || nightAct(s))) h += notesPanel(s);
   else if (s.mc && s.me && (dayPh(ph) || nightAct(s))) h += `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>`;
-  else if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
+  else if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard"><p class="note" style="text-align:center;margin:4px 0">${peek ? 'Tocca di nuovo per coprirla.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml(m.role, peek)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
   // conserva il testo che stai scrivendo (chat, taccuino, codice) e lo scroll
   const inp = $('msg'); if (inp) chatDraft = inp.value;
   const sc = $('safeCode'); if (sc) safeDraft = sc.value;
@@ -240,7 +242,7 @@ function vault(s) {
   if (vtab === 'taccuino') vtab = 'carta';
   const tabs = [['carta', 'La mia carta'], ['segreti', 'Segreti' + (unread() ? ' (' + unread() + ')' : '')]];
   let body = '';
-  if (vtab === 'carta') body = m.role && m.alive ? cardHtml(m.role, true) + (s.mc.lost ? '<p class="note" style="text-align:center;color:#FF8A6A">🔓 I lupi hanno aperto la cassaforte: hai perso il tuo potere.</p>' : '') : '<p class="note" style="text-align:center">Sei fuori dal gioco.</p>';
+  if (vtab === 'carta') body = m.role && m.alive ? `<p class="note" style="text-align:center;margin:4px 0">${peek ? 'Tocca di nuovo per coprirla.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>` + cardHtml(m.role, peek) + (s.mc.lost ? '<p class="note" style="text-align:center;color:#FF8A6A">🔓 I lupi hanno aperto la cassaforte: hai perso il tuo potere.</p>' : '') : '<p class="note" style="text-align:center">Sei fuori dal gioco.</p>';
   if (vtab === 'taccuino') body = `<div class="tacc"><img src="img/taccuino.webp" alt=""><p>I tuoi sospetti, solo per te.</p></div>` + s.players.filter(x => x.id !== m.id).map((x, i) => { const o = n[x.name] || {}; return `<div class="nrow ${x.alive ? '' : 'dead'}"><div class="nhead"><b>${esc(x.name)}</b><span>${['', 'lupo?', 'innocente?'].map(t => `<button class="tag ${o.tag === t ? 'on' : ''} ${t === 'lupo?' ? 'w' : t ? 'g' : ''}" data-tag="${esc(x.name)}" data-v="${t}">${t || '–'}</button>`).join('')}</span></div><textarea id="note_${i}" data-note="${esc(x.name)}" rows="1" placeholder="appunti…">${esc(o.text || '')}</textarea></div>`; }).join('');
   if (vtab === 'segreti') body = msgs.length ? msgs.map(x => `<div class="secret ${x.id > lastSeen() ? 'new' : ''}"><span>${{ soffiata: '🦉 LA SOFFIATA', missione: '🎯 MISSIONE SEGRETA', scudo: '🛡 LO SCUDO' }[x.kind] || 'SEGRETO'} · giorno ${x.day}</span><p>${esc(x.text)}</p></div>`).join('') : '<p class="note" style="text-align:center">Nessun messaggio segreto, per ora.</p>';
   return `<div class="mycard vault"><div class="vtabs">${tabs.map(([k, l]) => `<button class="${vtab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div><div class="vbody">${body}</div><button class="btn ghost" id="hideCard" style="max-width:300px">🔒 Chiudi</button></div>`;
@@ -263,6 +265,7 @@ function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
 function bind() {
   document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel; render(); });
   const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { flipped = !flipped; render(); };
+  else if (f) f.onclick = () => { peek = !peek; render(); };
   const seen = $('seen'); if (seen) seen.onclick = () => { send({ t: 'seen' }); flipped = false; };
   document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => { wsel = b.dataset.wolf; render(); });
   const wo = $('wolfOk'); if (wo) wo.onclick = () => { send({ t: 'wolfPick', target: wsel }); };

@@ -322,7 +322,7 @@ async function mcDawn(fid, victim, senzaChosen) {
       secret(wit.id, 'soffiata', lv ? `Prima di morire, ${name(victim)} aveva votato ${name(lv)}.` : `${name(victim)}, ieri, non aveva votato nessuno.`);
     }
     AUDIO.sfx('gufo'); await say('soffiata'); if (!live(fid)) return false;
-  } else if (mcOpt('soffiata') && S.night >= 2) { AUDIO.sfx('gufo'); await say('soffiataNiente'); if (!live(fid)) return false; }
+  } else if (mcOpt('soffiata')) { AUDIO.sfx('gufo'); await say(S.night >= 2 ? 'soffiataNiente' : 'soffiataPrima'); if (!live(fid)) return false; } // il gufo ne parla ogni mattina
   // il gufo racconta com'è andato l'assalto alla cassaforte di stanotte (senza dire quale potere è stato spento)
   if (mc.safe && mc.safe.night === S.night && !mc.safe.told) {
     mc.safe.told = true; AUDIO.sfx('gong');

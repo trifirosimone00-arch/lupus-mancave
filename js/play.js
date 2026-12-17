@@ -17,6 +17,7 @@ const ROLE = {
   civetta: { img: 'img/civetta-dipinto.webp', name: 'CIVETTA', col: '#9FC9F0', bg: '#14263A', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte, dalla prima, indichi una persona: il giorno dopo finisce per forza al faccia a faccia, oltre ai più votati." }
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
+let peek = false; // la carta rivista si mostra coperta: si gira solo toccandola
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
 // ---- taccuino: i tuoi sospetti, salvati solo su questo telefono ----
 let showNotes = false;
@@ -79,6 +80,7 @@ function cardHtml(role, on) {
 function phaseTitle(s) { return s.phase.startsWith('n_') || s.phase === 'reveal' ? 'NOTTE ' + (s.night || 1) : s.phase === 'fine' ? 'FINE' : 'GIORNO ' + s.day; }
 
 function render() {
+  if (!showCard) peek = false; // quando chiudi, la carta torna coperta
   if (FAB.active) { FAB.pending = true; return; } // mentre sposti la nuvoletta non ridisegno
   const A = $('app');
   if (!me) {
@@ -180,7 +182,7 @@ function render() {
   else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
 
   if (showNotes && (!ph.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.mito || s.wolf)) h += notesPanel(s); else if (!showCard) h += notesFab(s);
-  if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
+  if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard"><p class="note" style="text-align:center;margin:4px 0">${peek ? 'Tocca di nuovo per coprirla.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml(m.role, peek)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
   // conserva il testo che stai scrivendo e lo scroll della chat
   const inp = $('msg'); if (inp) chatDraft = inp.value;
   const act = document.activeElement, actId = act && act.id && (act.tagName === 'INPUT' || act.tagName === 'TEXTAREA') ? act.id : null;
@@ -199,6 +201,7 @@ function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
 function bind() {
   document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel; render(); });
   const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { flipped = !flipped; render(); };
+  else if (f) f.onclick = () => { peek = !peek; render(); };
   const seen = $('seen'); if (seen) seen.onclick = () => { send({ t: 'seen' }); flipped = false; };
   document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => { wsel = b.dataset.wolf; render(); });
   const wo = $('wolfOk'); if (wo) wo.onclick = () => { send({ t: 'wolfPick', target: wsel }); };

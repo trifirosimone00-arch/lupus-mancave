@@ -124,7 +124,8 @@ window.LINES = {
   carteFinali: ["Ed ecco, finalmente, chi era chi."],
   // ---- versione Mancave ----
   soffiata: ["Stanotte qualcuno ha ricevuto una soffiata.", "Una voce nella notte: qualcuno ha ricevuto una soffiata."],
-  soffiataNiente: ["Stanotte non è morto nessuno: niente soffiata."],
+  soffiataNiente: ["Stanotte i lupi non hanno fatto vittime: niente soffiata."],
+  soffiataPrima: ["Niente soffiata stamattina: nessuno ha ancora votato. Dalla prossima notte, chi muore lascerà una voce."],
   sindacoCandidature: ["Il villaggio ha bisogno di un sindaco. Chi vuole candidarsi, lo dica sul telefono."],
   sindacoNessuno: ["Nessuno si è candidato. Allora votate tra tutti, in segreto."],
   sindacoCandidati: ["Si sono candidati {lista}. Votate in segreto sul telefono."],
