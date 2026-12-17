@@ -133,3 +133,5 @@ button{transition:transform .08s ease,filter .08s ease,background-color .15s eas
 button.tap{transform:scale(.95);filter:brightness(1.2)}
 .btn.sent,.btn.sent:disabled{background:#3FA66B !important;color:#fff !important;opacity:1}
 .opt.tap{border-color:#F2C14A}
+.mycard.notesSheet{background:#080B1A;justify-content:flex-start;padding-top:18px}
+.mycard.lockDay{background:#080B1A;z-index:60}

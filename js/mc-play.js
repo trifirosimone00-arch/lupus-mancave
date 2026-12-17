@@ -26,7 +26,9 @@ const notes = () => { try { return JSON.parse(localStorage.getItem(notesKey()) |
 const saveNote = (n, k, v) => { const o = notes(); o[n] = { ...(o[n] || {}), [k]: v }; localStorage.setItem(notesKey(), JSON.stringify(o)); };
 const lastSeen = () => +(localStorage.getItem(seenKey()) || 0);
 const unread = () => (st && st.mc ? st.mc.msgs.filter(x => x.id > lastSeen()).length : 0);
-function lockLater() { clearTimeout(lockT); lockT = setTimeout(() => { unlocked = false; showCard = false; render(); }, 90000); }
+function lockLater() {} // il PIN si attiva solo di notte: di giorno, una volta sbloccato, resta aperto
+let showNotes = false;
+const dayPh = ph => ph === 'alba' || ph.startsWith('d_');
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 if (!room && !DEMO) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
@@ -44,10 +46,10 @@ function onMsg(m) {
   if (m.t === 'late') { st = { phase: 'late' }; render(); return; }
   if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
   if (m.t === 'state') {
-    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; if (m.phase === 'n_inizio') { unlocked = false; showCard = false; safeRole = null; } if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; if (m.phase === 'n_inizio') { unlocked = false; showCard = false; showNotes = false; safeRole = null; pinBuf = ''; pinMode = null; } if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
     const before = st && st.mc ? st.mc.msgs.length : 0;
     // quando tocca a te (voto, candidatura, notte del tuo ruolo...) il telefono chiude da solo carta e taccuino e mostra cosa fare
-    if (actsNow(m) && !(st && actsNow(st)) && showCard) { showCard = false; unlocked = false; pinBuf = ''; pinMode = null; }
+    if (actsNow(m) && !(st && actsNow(st))) { showCard = false; showNotes = false; }
     if (m.game && (!st || st.game !== m.game)) Object.keys(localStorage).filter(k => k.startsWith(KEY + '-taccuino') && k !== KEY + '-taccuino-' + m.game).forEach(k => localStorage.removeItem(k));
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
     if (m.mc && m.mc.msgs.length > before && before >= 0 && navigator.vibrate) navigator.vibrate([120, 80, 120]);
@@ -187,8 +189,10 @@ function render() {
   else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
 
   if (s.mc && ph !== 'reveal' && ph !== 'fine' && ph !== 'late' && !ph.startsWith('n_')) h = mcBar(s) + h;
-  if (showCard && s.mc) h += vault(s);
-  else if (s.mc && s.me && !['lobby', 'late', 'reveal', 'fine'].includes(ph) && !ph.startsWith('n_')) h += `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>`;
+  if (s.mc && !unlocked && dayPh(ph) && getPin()) h = `${top(phaseTitle(s), 'BUONGIORNO', '#F2C14A')}<div class="mycard lockDay">${pinPad('Buongiorno! Sblocca il telefono', pinMode === 'reset' ? 'Scegli un PIN nuovo, quattro cifre.' : pinMode === 'wrong' ? '<b style="color:#FF8A6A">PIN sbagliato, riprova.</b>' : 'Di notte il telefono si è bloccato. Metti il tuo PIN: resta aperto per tutto il giorno.', `<div style="display:flex;justify-content:center;margin-top:6px"><button class="linkbtn" id="forgotPin">${pinMode === 'reset' ? '' : 'Ho dimenticato il PIN'}</button></div>`)}</div>`;
+  else if (showCard && s.mc) h += vault(s);
+  else if (showNotes && s.mc && dayPh(ph)) h += notesPanel(s);
+  else if (s.mc && s.me && dayPh(ph)) h += `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>`;
   else if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard">${cardHtml(m.role, true)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
   // conserva il testo che stai scrivendo (chat, taccuino, codice) e lo scroll
   const inp = $('msg'); if (inp) chatDraft = inp.value;
@@ -202,14 +206,14 @@ function render() {
   const vb2 = document.querySelector('.vbody'); if (vb2) vb2.scrollTop = vScroll;
 }
 function cardLink() {
-  if (st && st.mc) return `<div class="bottom"><button class="btn ghost" id="showCard">🔒 Carta, taccuino e segreti${unread() ? ' <span class="dotN">' + unread() + '</span>' : ''}</button></div>`;
+  if (st && st.mc) return `<div class="bottom"><button class="btn ghost" id="showCard">🃏 La mia carta e i segreti${unread() ? ' <span class="dotN">' + unread() + '</span>' : ''}</button></div>`;
   return st && st.me && st.me.alive && st.me.role ? `<div class="bottom"><button class="linkbtn" id="showCard">Rivedi la mia carta</button></div>` : '';
 }
 // barra Mancave in alto: sindaco e messaggi segreti da leggere
 function mcBar(s) {
   const bits = [];
   if (s.mc.mayor) bits.push(`🎖 Sindaco: <b>${esc(s.mc.mayor)}</b>${s.mc.iAmMayor ? ' (sei tu, voti doppio)' : ''}`);
-  if (unread()) bits.push(`<button class="newMsg" id="openSecrets">🔔 Hai ${unread() === 1 ? 'un messaggio segreto' : unread() + ' messaggi segreti'}: apri col PIN</button>`);
+  if (unread()) bits.push(`<button class="newMsg" id="openSecrets">🔔 Hai ${unread() === 1 ? 'un messaggio segreto' : unread() + ' messaggi segreti'}</button>`);
   return bits.length ? `<div class="mcbar">${bits.join('')}</div>` : '';
 }
 function pinPad(title, note, extra = '') {
@@ -217,6 +221,12 @@ function pinPad(title, note, extra = '') {
     <div class="pkeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}">${k}</button>`).join('')}</div>${extra}</div>`;
 }
 // la cassaforte personale: carta, taccuino e messaggi segreti, dietro il PIN
+function notesPanel(s) {
+  const n = notes();
+  return `<div class="mycard notesSheet"><div class="tacc"><img src="img/taccuino.webp" alt=""><p>Il tuo taccuino: i sospetti, solo per te.</p></div><div class="vbody">` +
+    s.players.filter(x => x.id !== s.me.id).map((x, i) => { const o = n[x.name] || {}; return `<div class="nrow ${x.alive ? '' : 'dead'}"><div class="nhead"><b>${esc(x.name)}</b><span>${['', 'lupo?', 'innocente?'].map(t => `<button class="tag ${o.tag === t ? 'on' : ''} ${t === 'lupo?' ? 'w' : t ? 'g' : ''}" data-tag="${esc(x.name)}" data-v="${t}">${t || '–'}</button>`).join('')}</span></div><textarea id="note_${i}" data-note="${esc(x.name)}" rows="1" placeholder="appunti…">${esc(o.text || '')}</textarea></div>`; }).join('') +
+    `</div><button class="btn ghost" id="closeNotes" style="max-width:300px">Chiudi il taccuino</button></div>`;
+}
 function vault(s) {
   if (!unlocked) {
     const forgot = pinMode === 'reset';
@@ -224,7 +234,8 @@ function vault(s) {
       `<div style="display:flex;gap:10px;justify-content:center;margin-top:6px"><button class="linkbtn" id="forgotPin">${forgot ? '' : 'Ho dimenticato il PIN'}</button><button class="linkbtn" id="hideCard">Annulla</button></div>`)}</div>`;
   }
   const m = s.me, n = notes(), msgs = (s.mc.msgs || []).slice().reverse();
-  const tabs = [['carta', 'La mia carta'], ['taccuino', 'Taccuino'], ['segreti', 'Segreti' + (unread() ? ' (' + unread() + ')' : '')]];
+  if (vtab === 'taccuino') vtab = 'carta';
+  const tabs = [['carta', 'La mia carta'], ['segreti', 'Segreti' + (unread() ? ' (' + unread() + ')' : '')]];
   let body = '';
   if (vtab === 'carta') body = m.role && m.alive ? cardHtml(m.role, true) + (s.mc.lost ? '<p class="note" style="text-align:center;color:#FF8A6A">🔓 I lupi hanno aperto la cassaforte: hai perso il tuo potere.</p>' : '') : '<p class="note" style="text-align:center">Sei fuori dal gioco.</p>';
   if (vtab === 'taccuino') body = `<div class="tacc"><img src="img/taccuino.webp" alt=""><p>I tuoi sospetti, solo per te.</p></div>` + s.players.filter(x => x.id !== m.id).map((x, i) => { const o = n[x.name] || {}; return `<div class="nrow ${x.alive ? '' : 'dead'}"><div class="nhead"><b>${esc(x.name)}</b><span>${['', 'lupo?', 'innocente?'].map(t => `<button class="tag ${o.tag === t ? 'on' : ''} ${t === 'lupo?' ? 'w' : t ? 'g' : ''}" data-tag="${esc(x.name)}" data-v="${t}">${t || '–'}</button>`).join('')}</span></div><textarea id="note_${i}" data-note="${esc(x.name)}" rows="1" placeholder="appunti…">${esc(o.text || '')}</textarea></div>`; }).join('');
@@ -267,14 +278,15 @@ function bind() {
   const so = $('susOk'); if (so) so.onclick = () => { send({ t: 'vote', target: st.turn.suspect }); so.disabled = true; };
   const sn = $('susNone'); if (sn) sn.onclick = () => send({ t: 'suspect', target: null });
   const sc = $('showCard'); if (sc) sc.onclick = () => { showCard = true; pinBuf = ''; if (unlocked) lockLater(); render(); };
-  const nf = $('notesFab'); if (nf) nf.onclick = () => { showCard = true; vtab = 'taccuino'; pinBuf = ''; if (unlocked) lockLater(); render(); };
+  const nf = $('notesFab'); if (nf) nf.onclick = () => { showNotes = true; render(); };
+  const cln = $('closeNotes'); if (cln) cln.onclick = () => { showNotes = false; render(); };
   const os = $('openSecrets'); if (os) os.onclick = () => { showCard = true; vtab = 'segreti'; pinBuf = ''; render(); };
-  const hc = $('hideCard'); if (hc) hc.onclick = () => { showCard = false; unlocked = false; pinMode = null; pinBuf = ''; render(); };
+  const hc = $('hideCard'); if (hc) hc.onclick = () => { showCard = false; pinMode = null; pinBuf = ''; render(); };
   document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k;
     if (k === '⌫') pinBuf = pinBuf.slice(0, -1); else if (pinBuf.length < 4) pinBuf += k;
     if (pinBuf.length === 4) {
-      if (!getPin() || pinMode === 'reset') { localStorage.setItem(pinKey(), pinBuf); pinMode = null; if (showCard) { unlocked = true; lockLater(); } }
+      if (!getPin() || pinMode === 'reset') { localStorage.setItem(pinKey(), pinBuf); pinMode = null; unlocked = true; }
       else if (pinBuf === getPin()) { unlocked = true; pinMode = null; lockLater(); }
       else pinMode = 'wrong';
       pinBuf = '';
