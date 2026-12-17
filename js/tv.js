@@ -83,7 +83,7 @@ function act(pid, m) {
       if (S.phase === 'd_voto' && p.alive && validTarget(m.target, x => x.id !== pid)) { dd.votes[pid] = m.target; changed(); wake(); } break;
     case 'bring': if (S.phase === 'd_porta' && dd.top.includes(pid) && !(pid in dd.bring)) {
       if (m.target === null || validTarget(m.target, x => !dd.top.includes(x.id))) { dd.bring[pid] = m.target; changed(); wake(); } } break;
-    case 'svote': if (S.phase === 'd_spareggio' && p.alive && dd.tied.includes(m.target) && m.target !== pid) { dd.svotes[pid] = m.target; changed(); wake(); } break;
+    case 'svote': if (S.phase === 'd_spareggio' && dd.svoting && p.alive && dd.tied.includes(m.target) && m.target !== pid) { dd.svotes[pid] = m.target; changed(); wake(); } break;
     case 'bvote': if (S.phase === 'd_ballvoto' && p.alive && !dd.ballot.includes(pid) && dd.ballot.includes(m.target)) { dd.bvotes[pid] = m.target; changed(); wake(); } break;
   }
 }
@@ -386,7 +386,7 @@ async function announceTop(fid) {
   if (live(fid)) goto('d_faccia');
 }
 PH.d_spareggio = async fid => {
-  const dd = S.dd; dd.svotes = {}; dd.sshown = {};
+  const dd = S.dd; dd.svotes = {}; dd.sshown = {}; dd.svoting = false; // si vota solo dopo che hanno parlato tutti
   await say('spareggio', { lista: listNames(dd.tied), sure: dd.sure.length ? listNames(dd.sure) + (dd.sure.length > 1 ? ' sono già al faccia a faccia. ' : ' è già al faccia a faccia. ') : '' });
   if (!live(fid)) return;
   // prima del votino, ognuno di quelli a pari ha 30 secondi per difendersi
@@ -403,6 +403,7 @@ PH.d_spareggio = async fid => {
     dd.spoke[id] = true;
   }
   dd.speaker = null; changed();
+  dd.svoting = true; changed();
   await sayLine('Adesso il ballottaggio: votate chi va al faccia a faccia.'); if (!live(fid)) return;
   botsVote(fid, 'svote');
   await waitFor(S.settings.voteSec, () => alive().every(p => dd.svotes[p.id] || (dd.tied.length === 1)), { tick: true });
@@ -586,7 +587,7 @@ function viewFor(p) {
     if (S.phase === 'd_turni' && dd.speaker && dd.suspect) v.suspectOf = dd.suspect[dd.speaker] ? name(dd.suspect[dd.speaker]) : null;
     if (S.phase === 'd_voto' && p.alive) v.vote = { options: al.filter(x => x.id !== p.id), mine: dd.votes[p.id] || null };
     if (S.phase === 'd_turni' && dd.ghostVoting && !p.alive) v.gvote = { options: al, mine: dd.gvotes[p.id] || null };
-    if (S.phase === 'd_spareggio' && p.alive) v.svote = { options: dd.tied.filter(id => id !== p.id).map(id => ({ id, name: name(id) })), mine: dd.svotes[p.id] || null, inTie: dd.tied.includes(p.id) };
+    if (S.phase === 'd_spareggio' && dd.svoting && p.alive) v.svote = { options: dd.tied.filter(id => id !== p.id).map(id => ({ id, name: name(id) })), mine: dd.svotes[p.id] || null, inTie: dd.tied.includes(p.id) };
     if (S.phase === 'd_porta' && dd.top.includes(p.id)) v.bring = { other: listNames(dd.top.filter(x => x !== p.id)) || null, options: al.filter(x => !dd.top.includes(x.id)), done: p.id in dd.bring, mine: dd.bring[p.id] ?? null };
     if (S.phase === 'd_ballvoto' && p.alive && !dd.ballot.includes(p.id)) v.bvote = { options: dd.ballot.filter(id => id !== p.id).map(id => ({ id, name: name(id), note: dd.top.includes(id) ? '' : 'portato da ' + name(dd.top.find(t => dd.bring[t] === id) || '') })), mine: dd.bvotes[p.id] || null, inBallot: dd.ballot.includes(p.id) };
     if (['d_faccia', 'd_porta', 'd_ballvoto'].includes(S.phase)) v.ballot = dd.ballot.length ? dd.ballot.map(name) : dd.top.map(name);
@@ -827,7 +828,7 @@ function renderCenter() {
   }
   if (S.phase === 'rules' && S.rulesSlide) {
     const sl = S.rulesSlide; key += sl.step + sl.title;
-    h = `<div class="rulesBox"><div class="rStep">${esc(sl.step)}</div><h2>${esc(sl.title)}</h2>${sl.imgs && sl.imgs.length ? `<div class="rImgs">${sl.imgs.map(r => `<div><img src="${IMG[r]}" alt=""><span style="color:${ROLE_COL[r][1]}">${ROLE_NAME[r]}</span></div>`).join('')}</div>` : ''}<ul>${sl.text.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+    h = `<div class="rulesBox"><button id="bExitRules" class="exitRules">✕ Esci dalla spiegazione</button><div class="rStep">${esc(sl.step)}</div><h2>${esc(sl.title)}</h2>${sl.imgs && sl.imgs.length ? `<div class="rImgs">${sl.imgs.map(r => `<div><img src="${IMG[r]}" alt=""><span style="color:${ROLE_COL[r][1]}">${ROLE_NAME[r]}</span></div>`).join('')}</div>` : ''}<ul>${sl.text.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
   }
   if (S.phase === 'fine') {
     key += S.winner + S.players.map(p => p.name + p.alive).join();
@@ -840,6 +841,7 @@ function renderCenter() {
   }
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
+    const xr = $('bExitRules'); if (xr) xr.onclick = endRules;
     if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; const r = $('bRules'); if (r) r.onclick = startRules; }
   }
 }

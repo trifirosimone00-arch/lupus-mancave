@@ -137,3 +137,5 @@ body.mouse #controls{opacity:1}
 .lobby .mode{margin:8px 0 0;font-size:17px;color:#F4E9C8}
 .lobby .mode b{color:#F2C14A;letter-spacing:1px}
 .lobby button.small{font-size:14px;padding:5px 12px;margin-left:8px}
+.exitRules{position:absolute;right:16px;top:14px;pointer-events:auto;cursor:pointer;border:1px solid rgba(242,154,58,.6);background:rgba(242,154,58,.15);color:#F4E9C8;font-family:inherit;font-weight:700;font-size:15px;border-radius:999px;padding:8px 16px}
+.exitRules:hover{background:#F29A3A;color:#1A1205}

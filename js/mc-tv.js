@@ -108,7 +108,7 @@ function act(pid, m) {
     case 'mvote': if (S.phase === 'd_sindaco' && p.alive && S.mc.el && S.mc.el.step === 'vote' && S.mc.el.options.includes(m.target) && m.target !== pid) { S.mc.el.votes[pid] = m.target; changed(); wake(); } break;
     case 'bring': if (S.phase === 'd_porta' && dd.top.includes(pid) && !(pid in dd.bring)) {
       if (m.target === null || validTarget(m.target, x => !dd.top.includes(x.id))) { dd.bring[pid] = m.target; changed(); wake(); } } break;
-    case 'svote': if (S.phase === 'd_spareggio' && p.alive && dd.tied.includes(m.target) && m.target !== pid) { dd.svotes[pid] = m.target; changed(); wake(); } break;
+    case 'svote': if (S.phase === 'd_spareggio' && dd.svoting && p.alive && dd.tied.includes(m.target) && m.target !== pid) { dd.svotes[pid] = m.target; changed(); wake(); } break;
     case 'bvote': if (S.phase === 'd_ballvoto' && p.alive && !dd.ballot.includes(pid) && dd.ballot.includes(m.target)) { dd.bvotes[pid] = m.target; changed(); wake(); } break;
   }
 }
@@ -475,6 +475,7 @@ PH.d_voto = async fid => {
   if (MC()) S.dd = { order: [], speaker: null, voting: false, spoke: {}, votes: {}, suspect: {}, shown: {}, log: [], open: false, top: [], bring: {}, ballot: [], bvotes: {}, bshown: {}, revote: false, out: null };
   S.dd.votes = {}; S.dd.shown = {};
   await say(MC() ? 'votoMC' : 'voto'); if (!live(fid)) return;
+  if (MC() && (S.settings.ghostVote ?? true) && S.players.some(g => !g.alive)) { await sayLine('Votano anche i fantasmi, in silenzio, dal telefono.'); if (!live(fid)) return; }
   botsVote(fid, 'vote');
   if (MC() && (S.settings.ghostVote ?? true)) S.players.filter(g => !g.alive && g.bot).forEach(g => botLater(fid, 1500 + Math.random() * 5000, () => act(g.id, { t: 'vote', target: rnd(alive()).id })));
   await waitFor(S.settings.voteSec, () => alive().every(p => S.dd.votes[p.id]), { tick: true });
@@ -536,7 +537,7 @@ async function announceTop(fid) {
   if (live(fid)) goto('d_faccia');
 }
 PH.d_spareggio = async fid => {
-  const dd = S.dd; dd.svotes = {}; dd.sshown = {};
+  const dd = S.dd; dd.svotes = {}; dd.sshown = {}; dd.svoting = false; // si vota solo dopo che hanno parlato tutti
   await say('spareggio', { lista: listNames(dd.tied), sure: dd.sure.length ? listNames(dd.sure) + (dd.sure.length > 1 ? ' sono già al faccia a faccia. ' : ' è già al faccia a faccia. ') : '' });
   if (!live(fid)) return;
   // prima del votino, ognuno di quelli a pari ha 30 secondi per difendersi
@@ -553,6 +554,7 @@ PH.d_spareggio = async fid => {
     dd.spoke[id] = true;
   }
   dd.speaker = null; changed();
+  dd.svoting = true; changed();
   await sayLine('Adesso il ballottaggio: votate chi va al faccia a faccia.'); if (!live(fid)) return;
   botsVote(fid, 'svote');
   await waitFor(S.settings.voteSec, () => alive().every(p => dd.svotes[p.id] || (dd.tied.length === 1)), { tick: true });
@@ -776,7 +778,7 @@ function viewFor(p) {
     if (S.phase === 'd_voto' && (p.alive || (S.mc && (S.settings.ghostVote ?? true)))) v.vote = { options: al.filter(x => x.id !== p.id), mine: dd.votes[p.id] || null, ghost: !p.alive };
     if (S.phase === 'd_turni' && dd.mcTurni && dd.speaker === p.id && !dd.spoke[p.id]) v.speak = true;
     if (S.phase === 'd_turni' && dd.ghostVoting && !p.alive) v.gvote = { options: al, mine: dd.gvotes[p.id] || null };
-    if (S.phase === 'd_spareggio' && p.alive) v.svote = { options: dd.tied.filter(id => id !== p.id).map(id => ({ id, name: name(id) })), mine: dd.svotes[p.id] || null, inTie: dd.tied.includes(p.id) };
+    if (S.phase === 'd_spareggio' && dd.svoting && p.alive) v.svote = { options: dd.tied.filter(id => id !== p.id).map(id => ({ id, name: name(id) })), mine: dd.svotes[p.id] || null, inTie: dd.tied.includes(p.id) };
     if (S.phase === 'd_porta' && dd.top.includes(p.id)) v.bring = { other: listNames(dd.top.filter(x => x !== p.id)) || null, options: al.filter(x => !dd.top.includes(x.id)), done: p.id in dd.bring, mine: dd.bring[p.id] ?? null };
     if (S.phase === 'd_ballvoto' && p.alive && !dd.ballot.includes(p.id)) v.bvote = { options: dd.ballot.filter(id => id !== p.id).map(id => ({ id, name: name(id), note: dd.top.includes(id) ? '' : 'portato da ' + name(dd.top.find(t => dd.bring[t] === id) || '') })), mine: dd.bvotes[p.id] || null, inBallot: dd.ballot.includes(p.id) };
     if (['d_faccia', 'd_porta', 'd_ballvoto'].includes(S.phase)) v.ballot = dd.ballot.length ? dd.ballot.map(name) : dd.top.map(name);
@@ -908,6 +910,7 @@ function houseState(id) {
     if (ph === 'd_turni' && dd.ghostVoting && !p.alive) badge = dd.gvotes[id] ? ['✓ ha votato', 'rgba(20,16,10,.85)', '#F4E9C8'] : ['il fantasma vota…', 'rgba(20,16,10,.85)', '#B9C2E8'];
     else if (ph === 'd_turni') { const v = dd.shown[id] || 0; const sus = dd.speaker && !dd.spoke[dd.speaker] && dd.suspect[dd.speaker] === id; if (dd.speaker === id) { spot = true; badge = ['PARLA' + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (sus) { badge = ['SOSPETTATO' + (v ? ' · ' + votesTxt(id) : ''), '#E2552B', '#fff']; hot = true; } else if (v) badge = [votesTxt(id), '#F29A3A', '#1A1205']; else if (!dd.spoke[id]) dim = true; }
     if (ph === 'd_voto' && p.alive) badge = dd.votes[id] ? ['✓ votato', '#3FA66B', '#fff'] : ['sta votando…', 'rgba(20,16,10,.85)', '#F4E9C8'];
+    if (ph === 'd_voto' && !p.alive && (S.settings.ghostVote ?? true)) badge = dd.votes[id] ? ['✓ il fantasma ha votato', 'rgba(20,16,10,.85)', '#B9C2E8'] : ['il fantasma vota…', 'rgba(20,16,10,.85)', '#B9C2E8'];
     if (ph === 'd_spareggio' && dd.speaker) { if (dd.speaker === id) { spot = true; badge = ['SI DIFENDE' + (S.timer ? ' · ' + fmt(S.timer.left) : ''), '#F2C14A', '#1A1205']; } else if (dd.tied.includes(id)) { badge = ['BALLOTTAGGIO', '#E2552B', '#fff']; hot = true; } else if (dd.sure.includes(id)) badge = ['FACCIA A FACCIA', '#D7262B', '#fff']; else dim = true; }
     else if (ph === 'd_spareggio') {
       if (dd.sure.includes(id)) badge = ['FACCIA A FACCIA', '#D7262B', '#fff'];
@@ -1030,7 +1033,7 @@ function renderCenter() {
   }
   if (S.phase === 'rules' && S.rulesSlide) {
     const sl = S.rulesSlide; key += sl.step + sl.title;
-    h = `<div class="rulesBox"><div class="rStep">${esc(sl.step)}</div><h2>${esc(sl.title)}</h2>${sl.imgs && sl.imgs.length ? `<div class="rImgs">${sl.imgs.map(r => `<div><img src="${IMG[r]}" alt=""><span style="color:${ROLE_COL[r][1]}">${ROLE_NAME[r]}</span></div>`).join('')}</div>` : ''}<ul>${sl.text.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+    h = `<div class="rulesBox"><button id="bExitRules" class="exitRules">✕ Esci dalla spiegazione</button><div class="rStep">${esc(sl.step)}</div><h2>${esc(sl.title)}</h2>${sl.imgs && sl.imgs.length ? `<div class="rImgs">${sl.imgs.map(r => `<div><img src="${IMG[r]}" alt=""><span style="color:${ROLE_COL[r][1]}">${ROLE_NAME[r]}</span></div>`).join('')}</div>` : ''}<ul>${sl.text.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
   }
   if (S.phase === 'fine') {
     key += S.winner + S.players.map(p => p.name + p.alive).join();
@@ -1043,6 +1046,7 @@ function renderCenter() {
   }
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
+    const xr = $('bExitRules'); if (xr) xr.onclick = endRules;
     if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; const r = $('bRules'); if (r) r.onclick = startRules;  }
   }
 }
