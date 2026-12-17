@@ -122,8 +122,14 @@ body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:trans
 input,textarea{-webkit-user-select:text;user-select:text}
 
 /* taccuino a nuvoletta, sempre a portata di mano */
-.notesFab{position:fixed;right:12px;bottom:96px;width:72px;height:72px;border-radius:50%;border:0;background:transparent;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(242,193,74,.4));padding:0;z-index:40;cursor:pointer}
+.notesFab{position:fixed;right:10px;bottom:172px;width:62px;height:62px;border-radius:50%;border:0;background:transparent;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(242,193,74,.4));padding:0;z-index:40;cursor:pointer}
 .notesFab img{width:100%;height:100%;object-fit:contain}
 .notesFab:active{transform:scale(.92)}
 .btn:active:not(:disabled){transform:scale(.97);filter:brightness(1.15)}
 .btn.green{background:#3FA66B;color:#fff}
+
+/* tasti che si vedono premuti */
+button{transition:transform .08s ease,filter .08s ease,background-color .15s ease}
+button.tap{transform:scale(.95);filter:brightness(1.2)}
+.btn.sent,.btn.sent:disabled{background:#3FA66B !important;color:#fff !important;opacity:1}
+.opt.tap{border-color:#F2C14A}

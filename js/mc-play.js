@@ -294,10 +294,17 @@ function bind() {
   document.querySelectorAll('[data-srole]').forEach(b => b.onclick = () => { safeRole = b.dataset.srole; render(); });
   const sci = $('safeCode'); if (sci) sci.oninput = () => safeDraft = sci.value;
   const so2 = $('safeOk'); if (so2) so2.onclick = () => { if (safeRole) { send({ t: 'safe', code: $('safeCode').value, role: safeRole }); safeDraft = ''; } };
+  pressFx();
 }
 // niente zoom (né con due dita né col doppio tocco), come in un'app
 ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// ogni tasto fa vedere subito che l'hai premuto: si schiaccia, vibra un attimo e, se manda una scelta, diventa verde con la spunta
+const SEND_BTNS = ['seen', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
+function pressFx() {
+  document.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', () => { b.classList.add('tap'); if (navigator.vibrate) navigator.vibrate(25); setTimeout(() => b.classList.remove('tap'), 180); }));
+  SEND_BTNS.forEach(id => { const b = $(id); if (!b || !b.onclick) return; const f = b.onclick; b.onclick = e => { if (b.disabled) return; f.call(b, e); b.classList.add('sent'); b.disabled = true; if (!/^✓/.test(b.textContent)) b.textContent = '✓ ' + b.textContent.trim(); }; });
+}
 // schermo sempre acceso durante la partita
 let lock = null;
 async function wake() { try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {} }
