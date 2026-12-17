@@ -79,6 +79,9 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .notesFab{position:fixed;right:10px;bottom:172px;width:62px;height:62px;border-radius:50%;border:0;background:transparent;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(242,193,74,.4));padding:0;z-index:40;cursor:pointer}
 .notesFab img{width:100%;height:100%;object-fit:contain}
 .notesFab:active{transform:scale(.92)}
+.notesFab{touch-action:none;user-select:none;-webkit-user-select:none}
+.notesFab img{pointer-events:none;-webkit-user-drag:none}
+.notesFab.drag{transform:scale(1.12);filter:drop-shadow(0 10px 16px rgba(0,0,0,.7)) drop-shadow(0 0 12px rgba(242,193,74,.7))}
 .btn:active:not(:disabled){transform:scale(.97);filter:brightness(1.15)}
 .btn.green{background:#3FA66B;color:#fff}
 

@@ -20,7 +20,7 @@ let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
 // ---- Mancave: PIN, taccuino, messaggi segreti ----
 let pinBuf = '', pinMode = null, unlocked = false, vtab = 'carta', lockT = null, safeRole = null, safeDraft = '';
-const pinKey = () => KEY + '-pin', notesKey = () => KEY + '-taccuino-' + ((st && st.game) || ''), seenKey = () => KEY + '-letti';
+const pinKey = () => KEY + '-pin-' + ((st && st.game) || ''), notesKey = () => KEY + '-taccuino-' + ((st && st.game) || ''), seenKey = () => KEY + '-letti';
 const getPin = () => localStorage.getItem(pinKey());
 const notes = () => { try { return JSON.parse(localStorage.getItem(notesKey()) || '{}'); } catch (e) { return {}; } };
 const saveNote = (n, k, v) => { const o = notes(); o[n] = { ...(o[n] || {}), [k]: v }; localStorage.setItem(notesKey(), JSON.stringify(o)); };
@@ -29,7 +29,7 @@ const unread = () => (st && st.mc ? st.mc.msgs.filter(x => x.id > lastSeen()).le
 function lockLater() {} // il PIN si attiva solo di notte: di giorno, una volta sbloccato, resta aperto
 let showNotes = false;
 const dayPh = ph => ph === 'alba' || ph.startsWith('d_');
-const nightAct = s => !!(s.seer || s.guard || s.medium || s.wolf); // di notte, mentre usi il tuo potere
+const nightAct = s => !!(s.seer || s.guard || s.medium || s.civetta || s.mito || s.wolf); // di notte, mentre usi il tuo potere
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 if (!room && !DEMO) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
@@ -51,7 +51,7 @@ function onMsg(m) {
     const before = st && st.mc ? st.mc.msgs.length : 0;
     // quando tocca a te (voto, candidatura, notte del tuo ruolo...) il telefono chiude da solo carta e taccuino e mostra cosa fare
     if (actsNow(m) && !(st && actsNow(st))) { showCard = false; showNotes = false; }
-    if (m.game && (!st || st.game !== m.game)) Object.keys(localStorage).filter(k => k.startsWith(KEY + '-taccuino') && k !== KEY + '-taccuino-' + m.game).forEach(k => localStorage.removeItem(k));
+    if (m.game && (!st || st.game !== m.game)) Object.keys(localStorage).filter(k => (k.startsWith(KEY + '-taccuino') && k !== KEY + '-taccuino-' + m.game) || (k.startsWith(KEY + '-pin') && k !== KEY + '-pin-' + m.game)).forEach(k => localStorage.removeItem(k));
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
     if (m.mc && m.mc.msgs.length > before && before >= 0 && navigator.vibrate) navigator.vibrate([120, 80, 120]);
     $('pauseP').classList.toggle('hidden', !m.paused);
@@ -81,6 +81,7 @@ function cardHtml(role, on) {
 function phaseTitle(s) { return s.phase.startsWith('n_') || s.phase === 'reveal' ? 'NOTTE ' + (s.night || 1) : s.phase === 'fine' ? 'FINE' : 'GIORNO ' + s.day; }
 
 function render() {
+  if (FAB.active) { FAB.pending = true; return; } // mentre sposti la nuvoletta non ridisegno
   const A = $('app');
   if (!me) {
     A.innerHTML = `<div class="center"><img src="img/gufo-v3.webp" style="height:150px" alt=""><h1>Lupus della Mancave</h1><p class="note">Scrivi il tuo nome: comparirà sul cartello della tua casa.</p>
@@ -94,7 +95,7 @@ function render() {
   let h = '';
   const ph = s.phase;
   if (ph === 'late') h = `<div class="center"><img src="img/gufo-v3.webp" style="height:140px" alt=""><h2>Partita in corso</h2><p class="note">Aspetta la prossima: quando torna la stanza, ricarica questa pagina.</p></div>`;
-  else if (ph === 'lobby') h = `${top('LUPUS', 'IN ATTESA')}<div class="center"><img src="img/gufo-v3.webp" style="height:150px" alt=""><h2>Ciao ${esc(m.name)}!</h2><p class="note">Sei dentro. Aspetta che inizi la partita.</p><p class="muted">${esc((s.lobby?.names || []).join(' · '))}</p></div>`;
+  else if (ph === 'lobby') h = `${top('LUPUS', 'IN ATTESA')}<div class="center"><img src="img/gufo-v3.webp" style="height:150px" alt=""><h2>Ciao ${esc(m.name)}!</h2><p class="note">Sei dentro. Aspetta che inizi la partita.</p><p class="muted">${esc((s.lobby?.names || []).join(' · '))}</p><p><button class="linkbtn" id="changeName">Non sei ${esc(m.name)}? Entra con un altro nome</button></p></div>`;
   else if (ph === 'fine') {
     const win = s.end.winner === 'lupi', cri = s.end.winner === 'criceto';
     h = `${top('FINE', win ? 'VINCONO I LUPI' : cri ? 'VINCE IL CRICETO' : 'VINCE IL VILLAGGIO', win ? '#C8202A' : '#F2C14A', win ? '#fff' : '#1A1205')}<div class="center"><h2>${win ? 'I lupi hanno vinto' : cri ? 'Il criceto mannaro ha fregato tutti' : 'Il villaggio ha vinto'}</h2>
@@ -279,7 +280,8 @@ function bind() {
   const so = $('susOk'); if (so) so.onclick = () => { send({ t: 'vote', target: st.turn.suspect }); so.disabled = true; };
   const sn = $('susNone'); if (sn) sn.onclick = () => send({ t: 'suspect', target: null });
   const sc = $('showCard'); if (sc) sc.onclick = () => { showCard = true; pinBuf = ''; if (unlocked) lockLater(); render(); };
-  const nf = $('notesFab'); if (nf) nf.onclick = () => { showNotes = true; render(); };
+  const chn = $('changeName'); if (chn) chn.onclick = () => { send({ t: 'leave' }); me = null; localStorage.removeItem(KEY); st = null; render(); };
+  const nf = $('notesFab'); if (nf) fabSetup(nf);
   const cln = $('closeNotes'); if (cln) cln.onclick = () => { showNotes = false; render(); };
   const os = $('openSecrets'); if (os) os.onclick = () => { showCard = true; vtab = 'segreti'; pinBuf = ''; render(); };
   const hc = $('hideCard'); if (hc) hc.onclick = () => { showCard = false; pinMode = null; pinBuf = ''; render(); };
@@ -314,6 +316,32 @@ function bind() {
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 // ogni tasto fa vedere subito che l'hai premuto: si schiaccia, vibra un attimo e, se manda una scelta, diventa verde con la spunta
 const SEND_BTNS = ['seen', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
+// nuvoletta del taccuino: tocco = apre, trascini = la sposti dove vuoi (il telefono si ricorda il posto)
+const FAB = { active: false, pending: false, key: 'lupus-notes-fab-pos' };
+function fabPlace(nf, x, y) {
+  const sz = nf.offsetWidth || 62, W = innerWidth, H = innerHeight;
+  x = Math.max(4, Math.min(W - sz - 4, x)); y = Math.max(4, Math.min(H - sz - 4, y));
+  nf.style.left = x + 'px'; nf.style.top = y + 'px'; nf.style.right = 'auto'; nf.style.bottom = 'auto';
+}
+function fabSetup(nf) {
+  try { const p = JSON.parse(localStorage.getItem(FAB.key) || 'null'); if (p) fabPlace(nf, p.x * innerWidth, p.y * innerHeight); } catch (e) {}
+  let st = null, moved = false;
+  const end = open => {
+    if (!st) return; st = null; nf.classList.remove('drag'); FAB.active = false;
+    if (moved) { const r = nf.getBoundingClientRect(); try { localStorage.setItem(FAB.key, JSON.stringify({ x: r.left / innerWidth, y: r.top / innerHeight })); } catch (e) {} }
+    if (open && !moved) { showNotes = true; FAB.pending = false; render(); }
+    else if (FAB.pending) { FAB.pending = false; render(); }
+  };
+  nf.addEventListener('pointerdown', e => { const r = nf.getBoundingClientRect(); st = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY }; moved = false; FAB.active = true; try { nf.setPointerCapture(e.pointerId); } catch (er) {} });
+  nf.addEventListener('pointermove', e => {
+    if (!st) return;
+    if (!moved && Math.hypot(e.clientX - st.sx, e.clientY - st.sy) < 8) return;
+    moved = true; nf.classList.add('drag'); fabPlace(nf, e.clientX - st.dx, e.clientY - st.dy); e.preventDefault();
+  });
+  nf.addEventListener('pointerup', () => end(true));
+  nf.addEventListener('pointercancel', () => end(false));
+}
+
 function pressFx() {
   document.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', () => { b.classList.add('tap'); if (navigator.vibrate) navigator.vibrate(25); setTimeout(() => b.classList.remove('tap'), 180); }));
   SEND_BTNS.forEach(id => { const b = $(id); if (!b || !b.onclick) return; const f = b.onclick; b.onclick = e => { if (b.disabled) return; f.call(b, e); b.classList.add('sent'); b.disabled = true; if (!/^✓/.test(b.textContent)) b.textContent = '✓ ' + b.textContent.trim(); }; });

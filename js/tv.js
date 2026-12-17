@@ -41,6 +41,8 @@ function startNet() {
 }
 function onMsg(conn, m) {
   if (!m || typeof m !== 'object') return;
+  // dalla sala d'attesa un telefono può uscire per rientrare con un altro nome
+  if (m.t === 'leave') { const pid = [...connOf.entries()].find(([, c]) => c === conn)?.[0]; if (pid && S.phase === 'lobby') { S.players = S.players.filter(q => q.id !== pid); connOf.delete(pid); changed(); } return; }
   if (m.t === 'hello') {
     let p = m.pid && P(m.pid);
     if (!p) {

@@ -13,6 +13,8 @@
   <div id="stage">
     <img id="bgN" class="bg" src="img/piazza-notte.webp" alt="">
     <img id="bgD" class="bg hidden" src="img/piazza-giorno.webp" alt="">
+    <img id="fireN" class="fireov" src="img/falo-davanti-notte.webp" alt="">
+    <img id="fireD" class="fireov hidden" src="img/falo-davanti-giorno.webp" alt="">
     <div id="fx"></div>
     <div id="header"></div>
     <div id="owlWrap" aria-label="Il gufo narratore">
@@ -47,7 +49,7 @@
     <label>Stacco di notte tra un ruolo e l'altro (secondi) <input type="number" id="sGap" min="0" max="30"></label>
     <fieldset class="voce" id="mcBox"><legend>Versione Mancave</legend>
       <label class="row" style="display:none"><input type="radio" name="sMode" id="sModeC"> <span>Classica</span></label>
-      <label class="row"><input type="radio" name="sMode" id="sModeM"> <span><b>Mancave</b> <i class="cons">(consigliata da 7 giocatori)</i> – voto segreto, PIN sul telefono e taccuino. Niente personaggi opzionali.</span></label>
+      <label class="row"><input type="radio" name="sMode" id="sModeM"> <span><b>Mancave</b> <i class="cons">(consigliata da 7 giocatori)</i> – voto segreto, PIN sul telefono e taccuino.</span></label>
       <small class="nota">Nella Mancave puoi accendere e spegnere queste regole:</small>
       <label class="row"><input type="checkbox" id="mSindaco"> <span><b>Sindaco</b> <i class="cons">(consigliato da 10 giocatori)</i> – eletto il primo giorno, il suo voto vale doppio. Se muore se ne elegge un altro; quando restate in 5 sparisce.</span></label>
       <label class="row"><input type="checkbox" id="mSoffiata"> <span><b>Soffiata</b> <i class="cons">(consigliata da 7 giocatori)</i> – dalla seconda notte, uno a caso scopre per chi aveva votato il morto. Può dirlo, tacere o mentire.</span></label>
@@ -77,7 +79,7 @@
         <small class="nota" id="sRolesMsg"></small>
       </div>
     </fieldset>
-    <fieldset class="voce" id="optRoles" style="display:none"><legend>Personaggi opzionali (dal gioco vero)</legend>
+    <fieldset class="voce" id="optRoles"><legend>Personaggi opzionali (dal gioco vero)</legend>
       <small class="nota">Prendono il posto di qualche contadino. Si scelgono solo prima di iniziare.</small>
       <label class="row"><input type="checkbox" id="oIndemoniato"> <span><b>Indemoniato</b> <i class="cons">(consigliato da 10 giocatori)</i> – umano che tifa per i lupi, senza sapere chi sono. Per la veggente è innocente.</span></label>
       <label class="row"><input type="checkbox" id="oMassoni"> <span><b>Massoni (2)</b> <i class="cons">(consigliato da 13 giocatori)</i> – due contadini che si conoscono dall'inizio.</span></label>
