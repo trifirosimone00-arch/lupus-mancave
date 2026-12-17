@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lupus della Mancave – Versione Mancave – TV</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/mc-tv.css">
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <img id="bgN" class="bg" src="img/piazza-notte.webp" alt="">
+    <img id="bgD" class="bg hidden" src="img/piazza-giorno.webp" alt="">
+    <div id="fx"></div>
+    <div id="header"></div>
+    <div id="owlWrap" aria-label="Il gufo narratore">
+      <img class="owlBranch" src="img/gufo-v3.webp" alt="">
+      <div id="owl"><img src="img/gufo-v3.webp" alt=""><i class="lid l"></i><i class="lid r"></i></div>
+    </div>
+    <div id="houses"></div>
+    <div id="badges"></div>
+    <div id="chars"></div>
+    <div id="center"></div>
+    <div id="countdown" class="hidden"></div>
+    <div id="sub" class="hidden"><span class="who">Gufo: </span><span id="subText"></span></div>
+    <div id="pause" class="hidden"><div>PAUSA</div><small>premi la barra spaziatrice per continuare</small></div>
+  </div>
+</div>
+<div id="controls">
+  <button id="bPause" title="Pausa (barra spaziatrice)">Pausa</button>
+  <button id="bSkip" title="Avanti (tasto N)">Avanti</button>
+  <button id="bMute" title="Audio (tasto M)">Audio</button>
+  <button id="bSettings">Impostazioni</button>
+  <button id="bNew">Nuova partita</button>
+</div>
+<div id="settings" class="hidden">
+  <div class="panel">
+    <h2>Impostazioni</h2>
+    <label>Secondi a testa nel giro dei sospetti <input type="number" id="sTurn" min="10" max="180"></label>
+    <label>Secondi di discussione libera <input type="number" id="sDiscuss" min="0" max="900"></label>
+    <label>Secondi del faccia a faccia <input type="number" id="sFace" min="20" max="600"></label>
+    <label>Secondi della chat dei lupi <input type="number" id="sChat" min="20" max="300"></label>
+    <label>Secondi per votare <input type="number" id="sVote" min="10" max="120"></label>
+    <label>Secondi per l'ultima parola <input type="number" id="sLast" min="5" max="60"></label>
+    <label>Stacco di notte tra un ruolo e l'altro (secondi) <input type="number" id="sGap" min="0" max="30"></label>
+    <fieldset class="voce" id="mcBox"><legend>Versione Mancave</legend>
+      <label class="row" style="display:none"><input type="radio" name="sMode" id="sModeC"> <span>Classica</span></label>
+      <label class="row"><input type="radio" name="sMode" id="sModeM"> <span><b>Mancave</b> <i class="cons">(consigliata da 7 giocatori)</i> – voto segreto, PIN sul telefono e taccuino. Niente personaggi opzionali.</span></label>
+      <small class="nota">Nella Mancave puoi accendere e spegnere queste regole:</small>
+      <label class="row"><input type="checkbox" id="mSindaco"> <span><b>Sindaco</b> <i class="cons">(consigliato da 10 giocatori)</i> – eletto il primo giorno, il suo voto vale doppio. Se muore se ne elegge un altro; quando restate in 5 sparisce.</span></label>
+      <label class="row"><input type="checkbox" id="mSoffiata"> <span><b>Soffiata</b> <i class="cons">(consigliata da 7 giocatori)</i> – dalla seconda notte, uno a caso scopre per chi aveva votato il morto. Può dirlo, tacere o mentire.</span></label>
+      <label class="row"><input type="checkbox" id="mSenza"> <span><b>Senza tracce</b> <i class="cons">(consigliato da 7 giocatori)</i> – una volta a partita i lupi uccidono senza soffiata, ma il gufo la annuncia lo stesso. Serve la soffiata accesa.</span></label>
+      <label class="row"><input type="checkbox" id="mCassaforte"> <span><b>Cassaforte</b> <i class="cons">(consigliata da 8 giocatori)</i> – una volta a partita i lupi tentano l'assalto: di notte cercano la chiave sui telefoni sul tavolo. Se la trovano spengono il potere di veggente, guardia o medium; se no, la cassaforte si chiude per sempre.</span></label>
+      <label class="row"><input type="checkbox" id="mScudo"> <span><b>Scudo</b> <i class="cons">(consigliato da 8 giocatori)</i> – ogni giorno uno a caso riceve una missione: se nessuno vota la persona indicata, fino al giorno dopo non può morire.</span></label>
+      <small class="nota" id="mcMsg"></small>
+    </fieldset>
+    <fieldset class="voce"><legend>Ruoli</legend>
+      <table class="legenda">
+        <tr><th>Giocatori</th><th>Lupi</th><th>Veggente</th><th>Guardia</th><th>Medium</th></tr>
+        <tr><td>4–5</td><td>1</td><td>✓</td><td>–</td><td>–</td></tr>
+        <tr><td>6</td><td>1</td><td>✓</td><td>✓</td><td>–</td></tr>
+        <tr><td>7–11</td><td>2</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>12–15</td><td>3</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>16</td><td>4</td><td>✓</td><td>✓</td><td>✓</td></tr>
+      </table>
+      <small class="nota">Tutti gli altri sono contadini.</small>
+      <label class="row"><input type="checkbox" id="sLateGuard"> La guardia comincia dalla seconda notte (se spento, dalla prima)</label>
+      <label class="row"><input type="checkbox" id="sGhost"> I fantasmi (i morti) votano nel primo voto</label>
+      <label class="row"><input type="checkbox" id="sRolesManual"> Scelgo io i ruoli (altrimenti automatici, come in tabella)</label>
+      <div id="sRolesBox">
+        <label>Lupi <input type="number" id="sMWolves" min="1" max="5"></label>
+        <label class="row"><input type="checkbox" id="sMSeer"> Veggente</label>
+        <label class="row"><input type="checkbox" id="sMGuard"> Guardia</label>
+        <label class="row"><input type="checkbox" id="sMMedium"> Medium</label>
+        <small class="nota" id="sRolesMsg"></small>
+      </div>
+    </fieldset>
+    <fieldset class="voce" id="optRoles" style="display:none"><legend>Personaggi opzionali (dal gioco vero)</legend>
+      <small class="nota">Prendono il posto di qualche contadino. Si scelgono solo prima di iniziare.</small>
+      <label class="row"><input type="checkbox" id="oIndemoniato"> <span><b>Indemoniato</b> <i class="cons">(consigliato da 10 giocatori)</i> – umano che tifa per i lupi, senza sapere chi sono. Per la veggente è innocente.</span></label>
+      <label class="row"><input type="checkbox" id="oMassoni"> <span><b>Massoni (2)</b> <i class="cons">(consigliato da 13 giocatori)</i> – due contadini che si conoscono dall'inizio.</span></label>
+      <label class="row"><input type="checkbox" id="oCivetta"> <span><b>Civetta</b> <i class="cons">(consigliato da 12 giocatori)</i> – ogni notte manda una persona dritta al ballottaggio.</span></label>
+      <label class="row"><input type="checkbox" id="oMitomane"> <span><b>Mitomane</b> <i class="cons">(consigliato da 16 giocatori)</i> – la seconda notte copia il ruolo di qualcuno (lupo, veggente o contadino).</span></label>
+      <label class="row"><input type="checkbox" id="oCriceto"> <span><b>Criceto mannaro</b> <i class="cons">(consigliato da 15 giocatori)</i> – gioca da solo: i lupi non lo uccidono, la veggente sì. Se è vivo alla fine vince lui.</span></label>
+    </fieldset>
+    <fieldset class="voce"><legend>Voce del gufo (ElevenLabs)</legend>
+      <label>Indirizzo della cassaforte (Cloudflare) <input type="text" id="sElWorker" placeholder="https://gufo-lupus….workers.dev"></label>
+      <small class="nota">Se metti la cassaforte, la chiave qui sotto non serve più.</small>
+      <label>Chiave API <input type="password" id="sElKey" autocomplete="off" placeholder="resta solo su questo computer"></label>
+      <label>Nome o ID della voce <input type="text" id="sElVoice" placeholder="Gufo"></label>
+      <button type="button" id="sElTest">Prova la voce</button> <span id="sElMsg"></span>
+    </fieldset>
+    <label class="row"><input type="checkbox" id="sTest"> Partita di prova con giocatori finti</label>
+    <label>Quanti giocatori finti <input type="number" id="sBots" min="1" max="15"></label>
+    <div class="btns"><button id="sSave">Salva</button><button id="sReset" class="ghost">Chiudi la stanza e ricomincia da zero</button></div>
+  </div>
+</div>
+<script src="lib/peerjs.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="js/mc-lines.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/net.js"></script>
+<script src="js/mc-tv.js"></script>
+</body>
+</html>

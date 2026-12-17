@@ -56,8 +56,8 @@ window.LINES = {
     "Miracolo: tutti vivi! Stanotte nessuna casa è bruciata."
   ],
   turni: [
-    "Ora, a turno, ognuno dica chi sospetta e perché. Niente voti, solo accuse.",
-    "Giro di sospetti. Uno alla volta: chi è il lupo, secondo voi?"
+    "Ora, a turno, ognuno dica chi sospetta e perché. Il sospetto, alla fine, diventa il vostro voto.",
+    "Giro di sospetti. Uno alla volta: chi è il lupo, secondo voi? E ricordate, il sospetto diventa voto."
   ],
   turno: [
     "Tocca a {nome}.",
@@ -80,29 +80,29 @@ window.LINES = {
   unVoto: ["Un voto per {nome}.", "{nome}.", "Ancora {nome}.", "Un altro per {nome}."],
   nessunVoto: ["Nessuno ha votato. Il villaggio è troppo spaventato per decidere. Torna la notte."],
   ballottaggio: [
-    "{a} e {b} sono i più votati. Si va al ballottaggio!",
-    "Ballottaggio tra {a} e {b}. Il villaggio deciderà chi dei due se ne va."
+    "{a} e {b} sono i più votati. Si va al faccia a faccia!",
+    "Faccia a faccia tra {a} e {b}. Il villaggio deciderà chi dei due se ne va."
   ],
   mitomane: ["Mitomane, togliti la benda. Indica chi vuoi imitare: prenderai il suo ruolo, se ne vale la pena."],
   mitomaneFine: ["Mitomane, ora sai chi sei. Rimettiti la benda."],
-  civetta: ["Civetta, apri gli occhi. Indica chi domani dovrà per forza finire al ballottaggio."],
+  civetta: ["Civetta, apri gli occhi. Indica chi domani dovrà per forza finire al faccia a faccia."],
   civettaFine: ["Civetta, rimettiti la benda."],
-  civettaIndica: ["La civetta stanotte ha indicato {nome}: anche lui va dritto al ballottaggio."],
+  civettaIndica: ["La civetta stanotte ha indicato {nome}: anche lui va dritto al faccia a faccia."],
   vinceCriceto: ["Sorpresa! Il criceto mannaro è ancora vivo: vince lui, e tutti gli altri perdono!"],
-  ballottaggioUno: ["Solo {a} ha preso voti. Può portarsi dietro qualcuno al ballottaggio, oppure affrontare il villaggio da solo."],
-  ballottaggioTanti: ["Al ballottaggio vanno {lista}."],
+  ballottaggioUno: ["Solo {a} ha preso voti. Può portarsi dietro qualcuno al faccia a faccia, oppure affrontare il villaggio da solo."],
+  ballottaggioTanti: ["Al faccia a faccia vanno {lista}."],
   spareggio: [
-    "{sure}Per l'ultimo posto c'è un pareggio tra {lista}. Votino veloce, solo tra loro!",
-    "{sure}Pareggio tra {lista}. Votate sul telefono chi va al ballottaggio."
+    "{sure}Per l'ultimo posto c'è un pareggio tra {lista}. Si va al ballottaggio: votino veloce, solo tra loro!",
+    "{sure}Pareggio tra {lista}. Ballottaggio: votate sul telefono chi va al faccia a faccia."
   ],
-  spareggioPari: ["Ancora pari. Allora al ballottaggio ci andate tutti: {lista}."],
-  portati: ["Ecco chi c'è al ballottaggio: {lista}."],
+  spareggioPari: ["Ancora pari. Allora al faccia a faccia ci andate tutti: {lista}."],
+  portati: ["Ecco chi c'è al faccia a faccia: {lista}."],
   faccia: [
     "Faccia a faccia! {lista}: difendetevi. Gli altri possono fare domande. Uno alla volta!",
     "Che il faccia a faccia abbia inizio. {lista}, convinceteci."
   ],
   votoBallottaggio: [
-    "Basta così. Votate chi deve uscire. Solo tra chi è al ballottaggio.",
+    "Basta così. Votate chi deve uscire. Solo tra chi è al faccia a faccia.",
     "Ultimo voto della giornata. Scegliete chi deve lasciare il villaggio."
   ],
   pareggio: ["Pareggio! Si rivota, solo tra {lista}."],
@@ -121,18 +121,5 @@ window.LINES = {
   vinconoLupi: [
     "Troppo tardi. Il villaggio è caduto, e stanotte la luna è dei lupi."
   ],
-  carteFinali: ["Ed ecco, finalmente, chi era chi."],
-  // ---- versione Mancave ----
-  soffiata: ["Stanotte qualcuno ha ricevuto una soffiata.", "Una voce nella notte: qualcuno ha ricevuto una soffiata."],
-  sindacoCandidature: ["Il villaggio ha bisogno di un sindaco. Chi vuole candidarsi, lo dica sul telefono."],
-  sindacoNessuno: ["Nessuno si è candidato. Allora votate tra tutti, in segreto."],
-  sindacoCandidati: ["Si sono candidati {lista}. Votate in segreto sul telefono."],
-  sindacoEletto: ["Il nuovo sindaco è {nome}. Il suo voto vale doppio. Ma nessuno sa da che parte sta."],
-  sindacoMorto: ["Il villaggio è senza sindaco. Oggi se ne elegge un altro."],
-  sindacoVia: ["Siamo rimasti in pochi: il sindaco non serve più. Da adesso ogni voto vale uno."],
-  turniMC: ["Ora, a turno, ognuno dica la sua. Niente voti per adesso: si vota dopo, in segreto.", "Giro di parola. Uno alla volta: chi è il lupo, secondo voi? Il voto arriva dopo, in segreto."],
-  votoMC: ["È il momento del voto. Segreto, sul telefono. Io dirò solo i numeri, mai chi ha votato chi."],
-  sindacoPari: ["Pareggio tra {lista}! Si rivota, solo tra loro."],
-  sindacoNiente: ["Ancora pari. Oggi il villaggio resta senza sindaco: ci riproviamo domani."],
-  scudoSalva: ["{nome} aveva uno scudo! Il voto non lo tocca: oggi non esce nessuno."]
+  carteFinali: ["Ed ecco, finalmente, chi era chi."]
 };

@@ -70,28 +70,21 @@ input.name{width:100%;min-height:56px;border-radius:14px;border:2px solid rgba(2
 .center.sleep{justify-content:flex-end;padding-bottom:6dvh;text-shadow:0 2px 12px rgba(0,0,0,.8)}
 .center.sleep h1{font-size:34px}
 #app{position:relative;z-index:0}
-/* ---- Mancave ---- */
-.mcbar{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#F4E9C8;background:rgba(242,193,74,.10);border:1px solid rgba(242,193,74,.35);border-radius:14px;padding:8px 12px}
-.mcbar b{color:#F2C14A}
-.newMsg{background:#F2C14A;color:#1A1205;border:0;border-radius:999px;font-family:inherit;font-weight:800;font-size:14px;padding:9px 12px;cursor:pointer;animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
-.dotN{display:inline-block;min-width:22px;height:22px;border-radius:11px;background:#E2552B;color:#fff;font-size:13px;line-height:22px;margin-left:6px}
-.pin{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:320px;margin:0 auto;text-align:center}
-.pin h2{margin:4px 0 0;font-family:Cinzel,serif}
-.pin .note{margin:0}
-.pdots{display:flex;gap:16px;margin:6px 0}
-.pdots i{width:18px;height:18px;border-radius:50%;border:2px solid #F2C14A}
-.pdots i.on{background:#F2C14A;box-shadow:0 0 10px rgba(242,193,74,.7)}
-.pkeys{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
-.pkeys button{width:76px;height:76px;border-radius:50%;border:1px solid rgba(242,193,74,.4);background:rgba(255,255,255,.06);color:#F4E9C8;font-family:inherit;font-size:28px;font-weight:700;cursor:pointer}
-.pkeys button:active{background:rgba(242,193,74,.3)}
-.vault{justify-content:flex-start;padding-top:18px}
-.vtabs{display:flex;gap:6px;width:100%;max-width:420px}
-.vtabs button{flex:1;min-height:42px;border-radius:12px;border:1px solid rgba(242,193,74,.35);background:rgba(255,255,255,.05);color:#F4E9C8;font-family:inherit;font-weight:700;font-size:14px}
-.vtabs button.on{background:#F2C14A;color:#1A1205}
+/* niente zoom né selezione del testo: il telefono si comporta come un'app */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
+
+/* taccuino a nuvoletta, sempre a portata di mano */
+.notesFab{position:fixed;right:12px;bottom:96px;width:72px;height:72px;border-radius:50%;border:0;background:transparent;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)) drop-shadow(0 0 8px rgba(242,193,74,.4));padding:0;z-index:40;cursor:pointer}
+.notesFab img{width:100%;height:100%;object-fit:contain}
+.notesFab:active{transform:scale(.92)}
+.btn:active:not(:disabled){transform:scale(.97);filter:brightness(1.15)}
+.btn.green{background:#3FA66B;color:#fff}
+
+.mycard.notesSheet{background:#080B1A;justify-content:flex-start;padding-top:18px}
 .vbody{flex:1;overflow-y:auto;width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px;padding:4px 2px}
-.vbody .cardwrap{margin:0 auto}
-.tacc{display:flex;align-items:center;gap:12px;background:linear-gradient(#3B2A16,#2A1D10);border:1px solid #8A6A3A;border-radius:14px;padding:8px 12px}
+.tacc{display:flex;align-items:center;gap:12px;background:linear-gradient(#3B2A16,#2A1D10);border:1px solid #8A6A3A;border-radius:14px;padding:8px 12px;width:100%;max-width:420px}
 .tacc img{width:84px;height:auto;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
 .tacc p{margin:0;font-family:Cinzel,serif;font-weight:800;color:#F2D9A8;font-size:16px}
 .nrow{background:#EEDDB8;background-image:repeating-linear-gradient(transparent 0 25px,rgba(120,90,50,.18) 25px 26px);border-radius:10px;padding:8px 10px;color:#2A1A0A;box-shadow:inset 0 0 18px rgba(120,80,30,.35)}
@@ -103,16 +96,4 @@ input.name{width:100%;min-height:56px;border-radius:14px;border:2px solid rgba(2
 .tag.on{background:#3A2410;color:#F4E9C8}
 .tag.w.on{background:#B3361E;color:#fff}
 .tag.g.on{background:#2F7A4C;color:#fff}
-.nrow textarea{width:100%;margin-top:6px;border:0;background:transparent;resize:none;font-family:'Segoe Print','Bradley Hand',cursive,inherit;font-size:16px;color:#2A1A0A;line-height:26px;outline:none;overflow:hidden}
-.secret{background:rgba(255,255,255,.05);border:1px solid rgba(244,233,200,.2);border-radius:14px;padding:10px 14px}
-.secret.new{border-color:#F2C14A;box-shadow:0 0 14px rgba(242,193,74,.35)}
-.secret span{font-size:12px;letter-spacing:1px;color:#F2C14A;font-weight:800}
-.secret p{margin:6px 0 0;font-size:17px;line-height:1.4}
-.msg.gufo{align-self:center;background:rgba(242,193,74,.15);border:1px solid rgba(242,193,74,.5);text-align:center}
-.msg.gufo b{color:#F2C14A}
-.box.safe{background:rgba(90,106,168,.15);border:1px solid rgba(159,201,240,.5);gap:8px}
-.codeIn{min-height:50px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(244,233,200,.3);color:#F4E9C8;font-size:26px;letter-spacing:10px;text-align:center;font-family:inherit}
-.keyBox{margin-top:22px;background:rgba(10,14,30,.8);border:2px solid #F2C14A;border-radius:18px;padding:14px 22px;display:flex;flex-direction:column;align-items:center;gap:4px}
-.keyBox span{font-size:13px;letter-spacing:1px;color:#F2C14A;font-weight:800}
-.keyBox b{font-size:46px;letter-spacing:12px;color:#fff;font-family:Cinzel,serif}
-.mycard.vault,.mycard:has(.pin){background:#080B1A}
+.nrow textarea{width:100%;margin-top:6px;border:0;background:transparent;resize:none;font-family:'Segoe Print','Bradley Hand',cursive,inherit;font-size:16px;color:#2A1A0A;line-height:26px;outline:none;overflow:hidden;-webkit-user-select:text;user-select:text}

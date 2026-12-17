@@ -130,10 +130,6 @@ body.mouse #controls{opacity:1}
 #demoPhone .dpBody{width:235px;height:494px;border-radius:34px;background:#05070f;border:5px solid #2b2f45;padding:10px 8px;box-sizing:border-box;overflow:hidden;position:relative}
 #demoPhone iframe{width:390px;height:844px;border:0;transform:scale(.55);transform-origin:0 0;border-radius:22px;background:#0B1230}
 #settings input[type=text],#settings input[type=password]{width:260px;min-height:36px;border-radius:8px;border:1px solid #445;background:#0B1230;color:#F4E9C8;padding:0 8px;font-size:14px}
-/* Mancave: il palo con il cartello della via */
-#palo{position:absolute;left:350px;top:96px;width:132px;z-index:300;pointer-events:none;filter:drop-shadow(0 10px 12px rgba(0,0,0,.5))}
-#palo img{width:132px;height:auto;display:block}
-#palo span{position:absolute;left:4px;top:36px;width:126px;text-align:center;font-family:Cinzel,serif;font-weight:800;font-size:15px;line-height:1.05;letter-spacing:1px;color:#2A1606;text-shadow:0 1px 0 rgba(255,220,160,.45)}
 .lobby .mode{margin:8px 0 0;font-size:17px;color:#F4E9C8}
 .lobby .mode b{color:#F2C14A;letter-spacing:1px}
-.lobby button.small{font-size:14px;padding:5px 12px;margin-left:8px}
+.lobby .modeLink{margin-left:10px;color:#F29A3A;font-weight:700;font-size:15px}
