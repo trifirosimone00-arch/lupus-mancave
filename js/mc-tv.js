@@ -1050,7 +1050,7 @@ function renderCenter() {
       <p>Inquadra il codice col telefono e scrivi il tuo nome.</p>
       <p class="mode">Versione: <b>MANCAVE</b> <a class="modeLink" href="index.html">Passa alla Classica</a></p>
       <p style="margin-top:6px;font-size:15px;color:#9AA3C7">Oppure apri <b>${esc(url.replace(/^https?:\/\//, ''))}</b> · stanza <span class="code">${esc(S.room)}</span></p>
-      <div class="names">${S.players.filter(p => !p.bot).map(p => `<span>${esc(p.name)}</span>`).join('') || '<span style="opacity:.5;border-style:dashed">nessuno ancora…</span>'}${S.settings.test ? `<span class="bot">+ ${S.settings.bots} giocatori finti</span>` : ''}</div>
+      <div class="names">${S.players.filter(p => !p.bot).map(p => `<span>${esc(p.name)}<button class="kick" data-kick="${p.id}" title="Togli dalla partita">✕</button></span>`).join('') || '<span style="opacity:.5;border-style:dashed">nessuno ancora…</span>'}${S.settings.test ? `<span class="bot">+ ${S.settings.bots} giocatori finti</span>` : ''}</div>
       <button id="bStart" ${total >= 4 ? '' : 'disabled'}>Inizia la partita</button> <button id="bRules" class="ghost">Spiega le regole</button>${total < 4 ? '<span style="margin-left:12px;color:#9AA3C7">servono almeno 4 giocatori</span>' : ''}${S.settings.test ? '<span class="test">PARTITA DI PROVA</span>' : ''}
     </div></div>`;
   }
@@ -1070,7 +1070,7 @@ function renderCenter() {
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
     const xr = $('bExitRules'); if (xr) xr.onclick = endRules;
-    if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; const r = $('bRules'); if (r) r.onclick = startRules;  }
+    if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; const r = $('bRules'); if (r) r.onclick = startRules; document.querySelectorAll('[data-kick]').forEach(k => k.onclick = () => kick(k.dataset.kick));  }
   }
 }
 function playUrl() { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'mancave-play.html?r=' + S.room; }
@@ -1098,13 +1098,14 @@ function rulesSlides() {
   const lg = st.lateGuard ?? true, gv = st.ghostVote ?? true;
   const pl = DEMO.map((n, i) => ({ id: 'demo' + i, name: n, alive: true }));
   const opts = ids => ids.map(i => ({ id: 'demo' + i, name: DEMO[i] }));
-  const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
-    ...over, me: { id: 'demo0', name: 'Marco', alive: true, role: 'contadino', seen: false, ...(over.me || {}) } }, ...extra });
+  const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg, ghostVote: gv }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
+    ...over, mc: { msgs: [], mayor: null, ...(over.mc || {}) }, me: { id: 'demo0', name: 'Marco', alive: true, role: 'contadino', seen: false, ...(over.me || {}) } }, ...extra });
   const card = (role, more = {}) => ph('reveal', { me: { role, ...more } }, { flipped: true });
+  const on = k => !!st[k], msg = (kind, text, day = 2) => ({ mc: { msgs: [{ id: 1, kind, text, day }] } });
   const sl = [
-    { title: 'Benvenuti a Lupus della Mancave', night: true, phone: { join: 'Marco' },
-      text: ['Niente narratore: guido io, il gufo, e giocate tutti.', 'Sulla TV seguite la storia del villaggio.', 'Il telefono è la vostra carta, il vostro voto e la vostra voce segreta.'],
-      say: 'Buonasera, miei cari amici. Io sono il gufo, e stasera guiderò io la partita, così potete giocare tutti. Sulla televisione seguirete la storia del villaggio. Il telefono, invece, sarà la vostra carta segreta e il vostro voto. Ascoltatemi bene.' },
+    { title: 'Benvenuti nella Mancave', night: true, phone: { join: 'Marco' },
+      text: ['Niente narratore: guido io, il gufo, e giocate tutti.', 'Questa è la <b>versione Mancave</b>: voto segreto, PIN sul telefono, taccuino e qualche sorpresa in più.', 'Sulla TV seguite la storia, il telefono è la vostra carta e il vostro voto.'],
+      say: 'Buonasera, miei cari amici. Io sono il gufo, e stasera guido io la partita. Questa è la versione Mancave: il voto è segreto, il telefono ha un PIN, c\'è il taccuino, e qualche sorpresa in più. Sulla televisione seguite la storia del villaggio. Il telefono è la vostra carta e il vostro voto. Ascoltatemi bene.' },
     { title: 'Come si entra', night: true, phone: ph('lobby', { lobby: { names: DEMO.slice(0, 6) } }),
       text: ['Inquadrate il codice QR sulla TV con la fotocamera.', 'Scrivete il vostro nome: comparirà sul cartello della vostra casa.', 'Tenete il telefono acceso: se si spegne, riaprite la pagina e rientrate da soli.', 'Chi organizza preme «Inizia» sul computer.'],
       say: 'Per entrare, inquadrate il codice sulla televisione con la fotocamera del telefono, e scrivete il vostro nome: comparirà sul cartello della vostra casa. Se il telefono si spegne, riaprite la pagina e rientrate da soli. Quando ci siete tutti, chi organizza preme Inizia sul computer.' },
@@ -1112,11 +1113,14 @@ function rulesSlides() {
       text: ['<b>I lupi</b>: pochi, si conoscono tra loro e di notte uccidono.', '<b>Il villaggio</b>: tutti gli altri, e non sa chi sono i lupi.', 'Il villaggio vince se caccia tutti i lupi.', 'I lupi vincono quando sono tanti quanti gli altri.'],
       say: 'Nel villaggio ci sono due squadre. I lupi sono pochi, si conoscono tra loro e di notte uccidono. Il villaggio sono tutti gli altri, e non sa chi sono i lupi. Il villaggio vince se caccia tutti i lupi. I lupi vincono quando diventano tanti quanti gli altri.' },
     { title: 'La tua carta, sul telefono', night: true, phone: card('veggente'),
-      text: ['A inizio partita sul telefono c\'è una carta coperta: <b>toccala</b> per girarla, di nascosto.', 'Sulla carta c\'è scritto cosa fai e quando.', 'Poi premi <b>«Ho visto, nascondi»</b>. In ogni momento puoi toccare <b>«Rivedi la mia carta»</b>.', 'Non mostratela mai a nessuno. Mentire sul vostro ruolo è permesso.'],
-      say: 'All\'inizio, sul telefono, vedrete una carta coperta. Toccatela per girarla, di nascosto, e leggete cosa fa il vostro personaggio. Poi premete: ho visto, nascondi. Se vi dimenticate, in fondo allo schermo c\'è sempre: rivedi la mia carta. Non mostratela mai a nessuno. Sul vostro ruolo potete mentire quanto volete.' },
+      text: ['A inizio partita sul telefono c\'è una carta coperta: <b>toccala</b> per girarla, di nascosto.', 'Sulla carta c\'è scritto cosa fai e quando. Poi premi <b>«Ho visto, nascondi»</b>.', 'Per rivederla tocca <b>«🃏 La mia carta e i segreti»</b>: serve il PIN.', 'Non mostratela mai a nessuno. Mentire sul vostro ruolo è permesso.'],
+      say: 'All\'inizio, sul telefono, vedrete una carta coperta. Toccatela per girarla, di nascosto, e leggete cosa fa il vostro personaggio. Poi premete: ho visto, nascondi. Per rivederla c\'è il tasto: la mia carta e i segreti. Ma serve il PIN. Non mostratela mai a nessuno, e sul vostro ruolo mentite quanto volete.' },
+    { title: 'Il tuo PIN', night: true, phone: ph('reveal', { me: { role: 'contadino', seen: true } }),
+      text: ['Dopo la carta scegli un <b>PIN di quattro cifre</b>. Non dirlo a nessuno.', 'Quando scende la notte il telefono <b>si blocca da solo</b>.', 'La mattina compare «Buongiorno!»: metti il PIN e il telefono resta aperto tutto il giorno.', 'Se lo dimentichi, tocca «Ho dimenticato il PIN» e ne scegli uno nuovo.'],
+      say: 'Dopo la carta, scegliete un PIN di quattro cifre, e non ditelo a nessuno. Quando scende la notte, il telefono si blocca da solo. La mattina vi dice buongiorno: mettete il PIN, e il telefono resta aperto per tutto il giorno. Se lo dimenticate, toccate: ho dimenticato il PIN, e ne scegliete uno nuovo.' },
     { title: 'La notte: bende giù', night: true, phone: ph('n_stacco'),
-      text: ['Quando scende la notte, tutti mettono la benda. Telefoni in silenzio.', 'Sul telefono compare la benda: dormite.', 'Quando vi chiamo per nome del ruolo, togliete la benda, fate la mossa sul telefono e rimettetela.', 'Tra un ruolo e l\'altro c\'è qualche secondo di musica, così nessuno capisce chi si è mosso.'],
-      say: 'Quando scende la notte, tutti mettono la benda e il telefono in silenzio. Sul telefono compare la benda: dormite. Quando chiamo il vostro ruolo, togliete la benda, fate la mossa sul telefono e rimettetela subito. Tra un ruolo e l\'altro c\'è qualche secondo di musica, così nessuno capisce chi si è mosso.' },
+      text: ['Quando scende la notte, tutti mettono la benda.', 'Il telefono <b>resta acceso, appoggiato sul tavolo</b> davanti a voi: niente risparmio energetico.', 'Quando chiamo il vostro ruolo, togliete la benda, fate la mossa sul telefono e rimettetela.', 'Tra un ruolo e l\'altro c\'è qualche secondo di musica, così nessuno capisce chi si è mosso.'],
+      say: 'Quando scende la notte, tutti mettono la benda. Il telefono resta acceso, appoggiato sul tavolo davanti a voi: togliete il risparmio energetico. Quando chiamo il vostro ruolo, togliete la benda, fate la mossa sul telefono e rimettetela subito. Tra un ruolo e l\'altro c\'è qualche secondo di musica, così nessuno capisce chi si è mosso.' },
     { title: 'I lupi e la loro chat', night: true, imgs: ['lupo'], phone: ph('n_lupi', { me: { role: 'lupo' }, wolf: { mates: ['Paolo'], options: opts([1, 2, 3, 4, 5, 7]), myPick: 'demo2', picks: [{ who: 'Paolo', target: 'demo2' }], chat: [{ from: 'Paolo', me: false, text: 'Andiamo su Luca? Parla troppo.' }, { from: 'Marco', me: true, text: 'Ok, Luca.' }] } }, { wsel: 'demo2' }),
       text: ['I lupi si svegliano insieme e sul telefono hanno una <b>chat segreta</b>, solo tra loro.', 'Scrivono per mettersi d\'accordo, poi toccano un nome e premono <b>«Conferma»</b>.', 'Devono confermare <b>tutti lo stesso nome</b> entro il tempo: se no, quella notte non muore nessuno.', 'All\'alba la chat si cancella.'],
       say: 'I lupi si svegliano insieme. Sul telefono hanno una chat segreta, solo tra loro: scrivono per mettersi d\'accordo, poi toccano un nome e premono conferma. Attenzione: devono confermare tutti lo stesso nome prima che finisca il tempo, altrimenti quella notte non muore nessuno. All\'alba la chat si cancella.' },
@@ -1132,31 +1136,52 @@ function rulesSlides() {
     { title: "L'alba", night: false, scene: { dead: [4] }, phone: ph('alba', { day: 1 }),
       text: ['Suona la campana: tutti via le bende.', 'Vi dico chi è morto: la sua casa brucia e il cartello si spezza.', 'Chi muore diventa un <b>fantasma</b>: sul telefono non vede più niente e non può più parlare.', 'Se nessuno è morto, non vi dico perché.'],
       say: 'All\'alba suona la campana e vi togliete le bende. Vi dico chi è morto: la sua casa brucia. Chi muore diventa un fantasma: non può più parlare, e sul telefono non vede più la sua carta. Se stanotte non è morto nessuno, non vi dirò mai perché.' },
+    ...(on('mcSindaco') ? [{ title: 'Il sindaco', night: false, scene: { dead: [4], badges: { 3: B('🎖 SINDACO', '#F2C14A', '#1A1205', 1) } }, phone: ph('d_sindaco', { cand: { answered: false } }),
+      text: ['Il primo giorno, dopo l\'alba, si elegge il <b>sindaco</b>. Chi vuole si candida sul telefono.', 'Poi si vota in segreto. Se non si candida nessuno, si vota tra tutti. Se c\'è pareggio si rivota una volta.', 'Il <b>voto del sindaco vale doppio</b>, anche al faccia a faccia. Tutti sanno chi è, nessuno sa da che parte sta.', 'Se muore se ne elegge un altro. Quando restate in cinque, il sindaco sparisce.'],
+      say: 'Il primo giorno, dopo l\'alba, si elegge il sindaco. Chi vuole si candida sul telefono, poi si vota in segreto. Se non si candida nessuno, si vota tra tutti, e se c\'è un pareggio si rivota una volta. Il voto del sindaco vale doppio, anche al faccia a faccia. Tutti sanno chi è, ma nessuno sa da che parte sta. Se il sindaco muore, se ne elegge un altro. Quando restate in cinque, il sindaco sparisce.' }] : []),
     { title: 'Il giorno: la discussione', night: false, scene: { dead: [4] }, phone: ph('d_discussione', { timerLeft: 150000 }),
-      text: ['Prima c\'è la <b>discussione libera</b>, con il timer sulla TV.', 'Tutti parlano con tutti: accusate, difendetevi, mentite.', 'I fantasmi ascoltano in silenzio.'],
-      say: 'Di giorno si comincia con la discussione libera, con il timer sulla televisione. Accusate, difendetevi, mentite. I fantasmi ascoltano in silenzio.' },
-    { title: 'Il giro dei sospetti e il voto', night: false, scene: { dead: [4], badges: { 6: B('SOSPETTATO · 2 voti · Luca, Anna', '#E2552B', '#fff', 1), 1: B('1 voto · Giulia', '#F29A3A', '#1A1205') } },
-      phone: ph('d_turni', { timerLeft: 18000, speaker: { id: 'demo0', name: 'Marco' }, turn: { options: opts([1, 2, 3, 5, 6, 7]), suspect: 'demo6', must: false } }),
-      text: ['Poi il giro: ognuno a turno ha <b>30 secondi</b>. Ogni giorno si parte da una persona diversa.', 'Mentre parli, sul telefono <b>tocchi chi sospetti</b>: sulla TV la sua casa diventa rossa.', 'Premi <b>«Conferma»</b>, oppure a fine tempo il sospetto diventa il tuo voto. Votare è obbligatorio.', 'Io annuncio ogni voto e sopra le case compaiono i voti con i nomi di chi li ha dati.'],
-      say: 'Poi c\'è il giro dei sospetti: ognuno ha trenta secondi, e ogni giorno si parte da una persona diversa. Mentre parli, sul telefono tocchi chi sospetti, e sulla televisione la sua casa diventa rossa. Premi conferma, oppure a fine tempo il sospetto diventa il tuo voto. Votare è obbligatorio. Io annuncio ogni voto, e sopra le case vedete chi ha votato chi.' }
+      text: ['Di giorno c\'è solo la <b>discussione libera</b>, con il timer sulla TV.', 'Niente giro a turno: tutti parlano con tutti. Accusate, difendetevi, mentite.', 'I fantasmi ascoltano in silenzio.'],
+      say: 'Di giorno c\'è la discussione libera, con il timer sulla televisione. Nella Mancave non c\'è il giro a turno: parlate tutti con tutti. Accusate, difendetevi, mentite. I fantasmi ascoltano in silenzio.' },
+    { title: 'Il taccuino', night: false, scene: { dead: [4] }, phone: ph('d_discussione', { timerLeft: 140000 }, { notes: true }),
+      text: ['Sul telefono c\'è la <b>nuvoletta del taccuino</b>: toccala per aprirlo, e chiudilo quando vuoi.', 'Per ogni giocatore segni <b>«lupo?»</b> o <b>«innocente?»</b> e scrivi i tuoi appunti.', 'La nuvoletta la <b>trascini col dito</b> dove ti dà meno fastidio.', 'Si apre di giorno, e di notte mentre usi il tuo potere. A ogni partita nuova si svuota.'],
+      say: 'Sul telefono c\'è la nuvoletta del taccuino. Toccatela per aprirlo: per ogni giocatore potete segnare, lupo, oppure, innocente, e scrivere i vostri appunti. La nuvoletta potete trascinarla col dito dove vi dà meno fastidio. Il taccuino si apre di giorno, e di notte mentre usate il vostro potere. Ad ogni partita nuova si svuota.' },
+    { title: 'Il voto segreto', night: false, scene: { dead: [4], badges: { 6: B('3 voti', '#E2552B', '#fff', 1), 1: B('2 voti', '#F29A3A', '#1A1205') } },
+      phone: ph('d_voto', { timerLeft: 20000, vote: { options: opts([1, 2, 3, 5, 6, 7]), mine: null } }, { sel: 'demo6' }),
+      text: ['Finita la discussione, tutti votano <b>in segreto</b> sul telefono chi cacciare.', 'Votare è obbligatorio.', 'Io dico solo <b>quanti voti</b> ha preso ognuno, <b>mai chi ha votato chi</b>.'],
+      say: 'Finita la discussione, tutti votano in segreto sul telefono chi cacciare dal villaggio. Votare è obbligatorio. Io dirò solo quanti voti ha preso ognuno, mai chi ha votato chi.' }
   ];
-  if (gv) sl.push({ title: 'Il voto dei fantasmi', night: false, scene: { dead: [4] }, phone: { ...ph('d_turni', { me: { alive: false }, gvote: { options: opts([0, 1, 2, 3, 5, 6, 7]), mine: null } }, { sel: 'demo6' }) },
-    text: ['Dopo il giro votano anche i <b>fantasmi</b>, sul telefono, in silenzio.', 'Io leggo i loro voti uno alla volta.', 'I fantasmi votano solo qui, non al faccia a faccia.'],
-    say: 'Dopo il giro votano anche i fantasmi, dal telefono, in silenzio, e io leggo i loro voti uno alla volta. I fantasmi votano solo qui, non al faccia a faccia.' });
+  if (gv) sl.push({ title: 'Il voto dei fantasmi', night: false, scene: { dead: [4] }, phone: ph('d_voto', { me: { alive: false }, vote: { ghost: true, options: opts([0, 1, 2, 3, 5, 6, 7]), mine: null } }, { sel: 'demo6' }),
+    text: ['Nel voto segreto votano anche i <b>fantasmi</b>, sul telefono, in silenzio.', 'Il loro voto conta come quello dei vivi, e nessuno sa chi l\'ha dato.', 'I fantasmi votano solo qui, non al faccia a faccia.'],
+    say: 'Nel voto segreto votano anche i fantasmi, dal telefono, in silenzio. Il loro voto conta come quello dei vivi, e nessuno sa chi l\'ha dato. Al faccia a faccia, invece, i fantasmi non votano.' });
   sl.push(
     { title: 'Il faccia a faccia', night: false, scene: { dead: [4], badges: { 1: B('FACCIA A FACCIA', '#D7262B', '#fff', 1), 6: B('FACCIA A FACCIA', '#D7262B', '#fff', 1) } },
       phone: ph('d_ballvoto', { timerLeft: 20000, bvote: { options: [{ id: 'demo1', name: 'Sara', note: '' }, { id: 'demo6', name: 'Paolo', note: '' }], mine: null, inBallot: false } }, { sel: 'demo6' }),
-      text: ['I <b>due più votati</b> vanno al <b>faccia a faccia</b> e si sfidano, col timer.', 'Se c\'è un pareggio, chi è a pari ha 30 secondi per difendersi e si fa un <b>ballottaggio</b>.', 'Se ha preso voti uno solo, può portarsi dietro qualcuno.', 'Poi tutti gli altri votano <b>in segreto</b> sul telefono. I due accusati non votano.'],
+      text: ['I <b>due più votati</b> vanno al <b>faccia a faccia</b> e si sfidano, col timer.', 'Se c\'è un pareggio, chi è a pari ha 30 secondi per difendersi e si fa un <b>ballottaggio</b>.', 'Se ha preso voti uno solo, può portarsi dietro qualcuno.', 'Poi tutti gli altri votano <b>in segreto</b> sul telefono. I due accusati non votano.'].concat(on('mcSindaco') ? ['Anche qui il voto del sindaco vale doppio.'] : []),
       say: 'I due più votati vanno al faccia a faccia, e si sfidano. Se c\'è un pareggio, chi è a pari ha trenta secondi per difendersi e si fa un ballottaggio. Se invece ha preso voti uno solo, può portarsi dietro qualcuno. Poi tutti gli altri votano in segreto sul telefono: i due accusati non votano.' },
     { title: 'Chi esce', night: false, scene: { dead: [4, 1] }, phone: ph('d_ultima', { me: { id: 'demo1', name: 'Sara' }, out: { id: 'demo1', name: 'Sara' }, timerLeft: 12000 }),
       text: ['Io svelo i voti del faccia a faccia uno alla volta.', 'Chi prende più voti ha <b>15 secondi</b> per l\'ultima parola, poi preme «Ho finito».', 'La sua casa brucia, ma <b>la sua carta resta segreta</b> fino alla fine.', 'Se resta il pareggio anche dopo una nuova votazione, quel giorno non esce nessuno.'],
       say: 'Poi svelo i voti del faccia a faccia, uno alla volta. Chi ne prende di più ha quindici secondi per un\'ultima parola. Poi la sua casa brucia, ma la sua carta resta segreta fino alla fine. Se resta il pareggio anche dopo una seconda votazione, quel giorno non esce nessuno. E torna la notte.' },
+    ...(on('mcSoffiata') ? [{ title: 'La soffiata', night: false, scene: { dead: [4, 1] }, phone: ph('alba', { day: 2, ...msg('soffiata', 'Prima di morire, Luca aveva votato Paolo.') }),
+      text: ['Dalla seconda notte, quando i lupi uccidono qualcuno, uno dei vivi riceve una <b>soffiata</b>.', 'Sul telefono legge chi aveva votato la vittima, l\'ultima volta.', 'Io annuncio solo che qualcuno l\'ha ricevuta, mai chi.', 'Per leggerla: «🃏 La mia carta e i segreti», con il PIN.'],
+      say: 'Dalla seconda notte, quando i lupi uccidono qualcuno, uno di voi riceve una soffiata. Sul telefono legge chi aveva votato la vittima l\'ultima volta. Io annuncio soltanto che qualcuno l\'ha ricevuta, mai chi. Per leggerla toccate: la mia carta e i segreti, e mettete il PIN.' }] : []),
+    ...(on('mcSenza') && on('mcSoffiata') ? [{ title: 'Senza tracce', night: true, imgs: ['lupo'], phone: ph('n_lupi', { night: 2, me: { role: 'lupo' }, wolf: { mates: ['Paolo'], options: opts([1, 2, 3, 4, 5, 7]), myPick: null, picks: [], chat: [], mc: true, senza: { mine: true, others: ['Paolo'], all: 2 } } }),
+      text: ['<b>Una volta sola</b> in tutta la partita, i lupi possono uccidere <b>senza tracce</b>.', 'Devono sceglierlo tutti i lupi, sul telefono.', 'Quella notte la soffiata non arriva a nessuno, ma io la annuncio lo stesso.', 'Alla fine della partita vi dico quale notte l\'hanno usato.'],
+      say: 'Una volta sola in tutta la partita, i lupi possono uccidere senza tracce. Devono sceglierlo tutti, sul telefono. Quella notte la soffiata non arriva a nessuno, ma io la annuncio lo stesso, così non capite niente. Alla fine della partita vi dirò quale notte l\'hanno usato.' }] : []),
+    ...(on('mcCassaforte') ? [{ title: "L'assalto alla cassaforte", night: true, imgs: ['lupo'], phone: ph('n_lupi', { night: 2, me: { role: 'lupo' }, wolf: { mates: ['Paolo'], options: opts([1, 2, 3, 4, 5, 7]), myPick: 'demo2', picks: [], chat: [], mc: true, needDone: true, done: false, safe: { open: false, burned: false, go: true, roles: [{ id: 'veggente', name: 'VEGGENTE' }, { id: 'guardia', name: 'GUARDIA' }, { id: 'medium', name: 'MEDIUM' }], assalto: { mine: true, others: ['Paolo'] } } } }),
+      text: ['Davanti al falò c\'è la <b>cassaforte</b> con i poteri del villaggio.', '<b>Una volta sola</b>, se lo premono tutti i lupi, parte l\'assalto: il codice compare sul telefono di uno del villaggio, appoggiato sul tavolo.', 'I lupi hanno <b>un minuto e mezzo</b>: si alzano piano, trovano il codice e spengono il potere di un personaggio.', 'Se sbagliano, arrivano i miei due guardiani e la cassaforte resta chiusa per sempre.'],
+      say: 'Davanti al falò c\'è la cassaforte, con i poteri del villaggio. Una volta sola, se lo scelgono tutti i lupi, parte l\'assalto. Quella notte il codice compare sul telefono di uno del villaggio, appoggiato sul tavolo. I lupi hanno un minuto e mezzo: si alzano piano, trovano il codice, e spengono il potere di un personaggio. Se sbagliano, arrivano i miei due guardiani, e la cassaforte resta chiusa per sempre.' },
+      { title: 'La chiave sul tuo telefono', night: true, phone: ph('n_stacco', { night: 2, mc: { msgs: [], key: '4721' } }),
+      text: ['Durante l\'assalto, il codice può comparire <b>sul tuo telefono</b>, mentre dormi.', 'Tu non ti accorgi di niente: hai la benda.', 'Per questo di notte il telefono resta acceso e a faccia in su sul tavolo.'],
+      say: 'Durante l\'assalto, il codice può comparire sul vostro telefono mentre dormite. Voi non vi accorgete di niente, perché avete la benda. Per questo, di notte, il telefono resta acceso e appoggiato sul tavolo.' }] : []),
+    ...(on('mcScudo') ? [{ title: 'Lo scudo', night: false, scene: { dead: [4] }, phone: ph('d_discussione', { timerLeft: 140000, day: 2, ...msg('missione', 'Missione segreta di oggi: fai in modo che nessuno voti Anna nel voto del villaggio. Se Anna prende zero voti, ti guadagni lo scudo.') }),
+      text: ['Ogni giorno uno di voi, anche un lupo, riceve una <b>missione segreta</b>: «fai in modo che nessuno voti…» qualcuno.', 'Se quella persona prende <b>zero voti</b>, ti guadagni lo <b>scudo</b>.', 'Con lo scudo, quella notte i lupi non possono ucciderti e il giorno dopo non puoi uscire al voto.'],
+      say: 'Ogni giorno, uno di voi, anche un lupo, riceve una missione segreta: fai in modo che nessuno voti una certa persona. Se quella persona prende zero voti, vi guadagnate lo scudo. Con lo scudo, quella notte i lupi non possono uccidervi, e il giorno dopo non potete uscire al voto.' }] : []),
     { title: 'La fine', night: false, scene: { dead: [4, 1, 6] }, phone: ph('fine', { end: { winner: 'villaggio', roles: DEMO.map((n, i) => ({ name: n, role: i === 6 || i === 3 ? 'lupo' : i === 2 ? 'veggente' : 'contadino', alive: ![4, 1, 6, 3].includes(i) })) } }),
       text: ['Si va avanti notte dopo giorno finché una squadra vince.', 'Alla fine giro tutte le carte, sulla TV e sui telefoni.', 'Con «Nuova partita» si rigioca con gli stessi giocatori e ruoli nuovi.'],
       say: 'Si va avanti, notte dopo giorno, finché una squadra vince. Alla fine giro tutte le carte, sulla televisione e sui telefoni. E con nuova partita si ricomincia subito, con ruoli nuovi.' },
     { title: 'Ultimi consigli', night: true, phone: ph('n_stacco'),
-      text: ['Di notte bende sempre giù e telefoni in silenzio.', 'Chi è morto non parla, non fa facce e non suggerisce.', 'Chi organizza può mettere in <b>pausa</b> con la barra spaziatrice.', 'Mentite, accusate, difendetevi: è il bello del gioco.'],
-      say: 'Ultimi consigli: di notte bende sempre giù e telefoni in silenzio. Chi è morto non parla e non fa facce. Chi organizza può mettere in pausa con la barra spaziatrice. E ora, mentite, accusate, difendetevi.' },
+      text: ['Di notte bende sempre giù, telefono acceso sul tavolo e in silenzio.', 'Chi è morto non parla, non fa facce e non suggerisce.', 'Chi organizza può mettere in <b>pausa</b> con la barra spaziatrice.', 'Mentite, accusate, difendetevi: è il bello del gioco.'],
+      say: 'Ultimi consigli: di notte bende sempre giù, e il telefono acceso sul tavolo, in silenzio. Chi è morto non parla e non fa facce. Chi organizza può mettere in pausa con la barra spaziatrice. E ora, mentite, accusate, difendetevi.' },
     { title: 'Personaggi opzionali', night: true, imgs: ['indemoniato', 'massone', 'criceto', 'mitomane', 'civetta'], phone: card('indemoniato'),
       text: ['Se siete in tanti, chi organizza può aggiungere dei personaggi in più.', 'Prendono il posto di qualche contadino.', 'Chi li riceve trova tutto spiegato sulla sua carta. Eccoli, uno per uno.'],
       say: 'Se siete in tanti, si possono aggiungere dei personaggi in più. Chi li riceve trova tutto spiegato sulla sua carta. Ve li presento uno per uno.' },
@@ -1190,6 +1215,13 @@ function showDemoPhone(msg) {
   const ifr = f.querySelector('iframe');
   const send = () => ifr.contentWindow && ifr.contentWindow.postMessage({ t: 'demo', ...msg }, '*');
   if (ifr.dataset.ready) send(); else ifr.onload = () => { ifr.dataset.ready = 1; setTimeout(send, 300); };
+}
+// dal computer si toglie chi non gioca più, senza rifare la stanza
+function kick(pid) {
+  if (S.phase !== 'lobby') return;
+  const p = P(pid); if (!p || !window.confirm('Togliere ' + p.name + ' dalla partita?')) return;
+  const c = connOf.get(pid); if (c) net.send(c, { t: 'kicked' });
+  S.players = S.players.filter(q => q.id !== pid); connOf.delete(pid); changed();
 }
 function startRules() {
   if (S.phase !== 'lobby') return;

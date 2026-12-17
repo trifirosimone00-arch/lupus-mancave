@@ -826,7 +826,7 @@ function renderCenter() {
       <p>Inquadra il codice col telefono e scrivi il tuo nome.</p>
       <p class="mode">Versione: <b>CLASSICA</b> <a class="modeLink" href="mancave.html">Passa alla Mancave</a></p>
       <p style="margin-top:6px;font-size:15px;color:#9AA3C7">Oppure apri <b>${esc(url.replace(/^https?:\/\//, ''))}</b> · stanza <span class="code">${esc(S.room)}</span></p>
-      <div class="names">${S.players.filter(p => !p.bot).map(p => `<span>${esc(p.name)}</span>`).join('') || '<span style="opacity:.5;border-style:dashed">nessuno ancora…</span>'}${S.settings.test ? `<span class="bot">+ ${S.settings.bots} giocatori finti</span>` : ''}</div>
+      <div class="names">${S.players.filter(p => !p.bot).map(p => `<span>${esc(p.name)}<button class="kick" data-kick="${p.id}" title="Togli dalla partita">✕</button></span>`).join('') || '<span style="opacity:.5;border-style:dashed">nessuno ancora…</span>'}${S.settings.test ? `<span class="bot">+ ${S.settings.bots} giocatori finti</span>` : ''}</div>
       <button id="bStart" ${total >= 4 ? '' : 'disabled'}>Inizia la partita</button> <button id="bRules" class="ghost">Spiega le regole</button>${total < 4 ? '<span style="margin-left:12px;color:#9AA3C7">servono almeno 4 giocatori</span>' : ''}${S.settings.test ? '<span class="test">PARTITA DI PROVA</span>' : ''}
     </div></div>`;
   }
@@ -846,7 +846,7 @@ function renderCenter() {
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
     const xr = $('bExitRules'); if (xr) xr.onclick = endRules;
-    if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; const r = $('bRules'); if (r) r.onclick = startRules; }
+    if (S.phase === 'lobby') { drawQR(); const b = $('bStart'); if (b) b.onclick = startGame; const r = $('bRules'); if (r) r.onclick = startRules; document.querySelectorAll('[data-kick]').forEach(k => k.onclick = () => kick(k.dataset.kick)); }
   }
 }
 function playUrl() { return location.origin + location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/') + 'play.html?r=' + S.room; }
@@ -911,6 +911,9 @@ function rulesSlides() {
     { title: 'Il giorno: la discussione', night: false, scene: { dead: [4] }, phone: ph('d_discussione', { timerLeft: 150000 }),
       text: ['Prima c\'è la <b>discussione libera</b>, con il timer sulla TV.', 'Tutti parlano con tutti: accusate, difendetevi, mentite.', 'I fantasmi ascoltano in silenzio.'],
       say: 'Di giorno si comincia con la discussione libera, con il timer sulla televisione. Accusate, difendetevi, mentite. I fantasmi ascoltano in silenzio.' },
+    { title: 'Il taccuino', night: false, scene: { dead: [4] }, phone: ph('d_discussione', { timerLeft: 140000 }, { notes: true }),
+      text: ['Sul telefono c\'è la <b>nuvoletta del taccuino</b>: toccala per aprirlo, e chiudilo quando vuoi.', 'Per ogni giocatore segni <b>«lupo?»</b> o <b>«innocente?»</b> e scrivi i tuoi appunti. Lo vedi solo tu.', 'La nuvoletta la <b>trascini col dito</b> dove ti dà meno fastidio.', 'Si apre di giorno, e di notte mentre usi il tuo potere. A ogni partita nuova si svuota.'],
+      say: 'Sul telefono c\'è la nuvoletta del taccuino. Toccatela per aprirlo: per ogni giocatore potete segnare, lupo, oppure, innocente, e scrivere i vostri appunti. Lo vedete solo voi. La nuvoletta potete trascinarla col dito dove vi dà meno fastidio. Il taccuino si apre di giorno, e di notte mentre usate il vostro potere. Ad ogni partita nuova si svuota.' },
     { title: 'Il giro dei sospetti e il voto', night: false, scene: { dead: [4], badges: { 6: B('SOSPETTATO · 2 voti · Luca, Anna', '#E2552B', '#fff', 1), 1: B('1 voto · Giulia', '#F29A3A', '#1A1205') } },
       phone: ph('d_turni', { timerLeft: 18000, speaker: { id: 'demo0', name: 'Marco' }, turn: { options: opts([1, 2, 3, 5, 6, 7]), suspect: 'demo6', must: false } }),
       text: ['Poi il giro: ognuno a turno ha <b>30 secondi</b>. Ogni giorno si parte da una persona diversa.', 'Mentre parli, sul telefono <b>tocchi chi sospetti</b>: sulla TV la sua casa diventa rossa.', 'Premi <b>«Conferma»</b>, oppure a fine tempo il sospetto diventa il tuo voto. Votare è obbligatorio.', 'Io annuncio ogni voto e sopra le case compaiono i voti con i nomi di chi li ha dati.'],
@@ -966,6 +969,13 @@ function showDemoPhone(msg) {
   const ifr = f.querySelector('iframe');
   const send = () => ifr.contentWindow && ifr.contentWindow.postMessage({ t: 'demo', ...msg }, '*');
   if (ifr.dataset.ready) send(); else ifr.onload = () => { ifr.dataset.ready = 1; setTimeout(send, 300); };
+}
+// dal computer si toglie chi non gioca più, senza rifare la stanza
+function kick(pid) {
+  if (S.phase !== 'lobby') return;
+  const p = P(pid); if (!p || !window.confirm('Togliere ' + p.name + ' dalla partita?')) return;
+  const c = connOf.get(pid); if (c) net.send(c, { t: 'kicked' });
+  S.players = S.players.filter(q => q.id !== pid); connOf.delete(pid); changed();
 }
 function startRules() {
   if (S.phase !== 'lobby') return;

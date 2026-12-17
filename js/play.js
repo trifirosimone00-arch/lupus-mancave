@@ -43,6 +43,7 @@ function connect() {
 }
 function onMsg(m) {
   if (m.t === 'welcome') { me = { pid: m.pid, name: m.name }; localStorage.setItem(KEY, JSON.stringify(me)); return; }
+  if (m.t === 'kicked') { me = null; st = null; localStorage.removeItem(KEY); render(); setTimeout(() => alert('Sei stato tolto dalla partita. Se vuoi, rientra con un nome.'), 50); return; }
   if (m.t === 'nameTaken') { alert('Questo nome è già preso, scegline un altro.'); me = null; render(); return; }
   if (m.t === 'late') { st = { phase: 'late' }; render(); return; }
   if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
@@ -272,7 +273,7 @@ if (DEMO) {
     const d = e.data || {}; if (d.t !== 'demo') return;
     if (d.join) { me = null; st = null; render(); const nm = $('nm'); if (nm) nm.value = d.join; return; }
     me = { pid: d.state.me.id, name: d.state.me.name }; st = d.state;
-    sel = d.sel || null; wsel = d.wsel || null; flipped = !!d.flipped; chatDraft = d.draft || '';
+    sel = d.sel || null; wsel = d.wsel || null; flipped = !!d.flipped; chatDraft = d.draft || ''; showNotes = !!d.notes; showCard = false;
     timerEnd = d.state.timerLeft == null ? null : Date.now() + d.state.timerLeft;
     render();
     document.querySelectorAll('button,input').forEach(b => b.style.pointerEvents = 'none');

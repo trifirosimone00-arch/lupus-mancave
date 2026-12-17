@@ -60,6 +60,9 @@ html,body{margin:0;height:100%;background:#05070f;overflow:hidden;font-family:In
 .lobby .names{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;min-height:40px}
 .lobby .names span{background:rgba(242,154,58,.18);border:1px solid rgba(242,154,58,.6);padding:6px 12px;border-radius:999px;font-weight:700;font-size:17px}
 .lobby .names span.bot{opacity:.7;border-style:dashed}
+.lobby .names span{display:inline-flex;align-items:center;gap:8px}
+.lobby .names button.kick{min-height:0;border:0;background:rgba(255,255,255,.14);color:#F4E9C8;width:24px;height:24px;border-radius:50%;padding:0;font-size:13px;line-height:24px;cursor:pointer}
+.lobby .names button.kick:hover{background:#D7262B;color:#fff}
 .lobby button{pointer-events:auto;min-height:56px;padding:0 34px;border:0;border-radius:999px;background:#F29A3A;color:#1A1205;font-family:inherit;font-weight:800;font-size:20px;cursor:pointer}
 .lobby button:disabled{opacity:.4;cursor:default}
 .lobby .test{display:inline-block;margin-left:12px;font-size:14px;color:#9AE6B4;font-weight:700}
