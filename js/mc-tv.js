@@ -322,6 +322,11 @@ async function mcDawn(fid, victim, senzaChosen) {
     }
     AUDIO.sfx('gufo'); await say('soffiata'); if (!live(fid)) return false;
   }
+  // il gufo racconta com'è andato l'assalto alla cassaforte di stanotte (senza dire quale potere è stato spento)
+  if (mc.safe && mc.safe.night === S.night && !mc.safe.told) {
+    mc.safe.told = true; AUDIO.sfx('gong');
+    await say(mc.safe.open ? 'cassaforteAperta' : 'cassaforteFallita'); if (!live(fid)) return false;
+  }
   // la chiave della cassaforte passa (in silenzio) a un altro se chi l'aveva è morto
   if (mc.safe && !mc.safe.open && !P(mc.safe.holder).alive) { const g = alive().filter(x => x.role !== 'lupo'); if (g.length) mc.safe.holder = rnd(g).id; }
   // il sindaco

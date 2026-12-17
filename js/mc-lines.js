@@ -134,5 +134,7 @@ window.LINES = {
   votoMC: ["È il momento del voto. Segreto, sul telefono. Io dirò solo i numeri, mai chi ha votato chi."],
   sindacoPari: ["Pareggio tra {lista}! Si rivota, solo tra loro."],
   sindacoNiente: ["Ancora pari. Oggi il villaggio resta senza sindaco: ci riproviamo domani."],
+  cassaforteAperta: ["Stanotte i lupi hanno assaltato la cassaforte… e l'hanno aperta! Qualcuno, tra voi, da stanotte non ha più il suo potere."],
+  cassaforteFallita: ["Stanotte i lupi hanno tentato l'assalto alla cassaforte, ma la chiave non l'hanno trovata. La cassaforte è chiusa per sempre."],
   scudoSalva: ["{nome} aveva uno scudo! Il voto non lo tocca: oggi non esce nessuno."]
 };
