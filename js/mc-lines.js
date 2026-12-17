@@ -135,6 +135,6 @@ window.LINES = {
   sindacoPari: ["Pareggio tra {lista}! Si rivota, solo tra loro."],
   sindacoNiente: ["Ancora pari. Oggi il villaggio resta senza sindaco: ci riproviamo domani."],
   cassaforteAperta: ["Stanotte i lupi hanno assaltato la cassaforte… e l'hanno aperta! Qualcuno, tra voi, da stanotte non ha più il suo potere."],
-  cassaforteFallita: ["Stanotte i lupi hanno tentato l'assalto alla cassaforte, ma la chiave non l'hanno trovata. La cassaforte è chiusa per sempre."],
+  cassaforteFallita: ["Villaggio, stanotte i lupi hanno provato ad assaltare la cassaforte… e hanno fallito. Da adesso i miei due guardiani non si muovono più da lì: nessun lupo ci riproverà."],
   scudoSalva: ["{nome} aveva uno scudo! Il voto non lo tocca: oggi non esce nessuno."]
 };

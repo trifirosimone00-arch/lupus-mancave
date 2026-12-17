@@ -832,6 +832,7 @@ function render() {
   $('header').innerHTML = S.phase === 'lobby' ? '' : `<span class="h-title">${esc(ti)}</span><span class="h-badge" style="background:${bb};color:${bf}">${esc(ba)}</span><span class="h-count">${al} vivi · ${dead} eliminati</span>`;
   renderFx(night);
   renderPalo();
+  renderSafe();
   renderHouses();
   renderChars();
   renderCenter();
@@ -874,6 +875,19 @@ function renderPalo() {
   let el = $('palo');
   if (!el) { el = document.createElement('div'); el.id = 'palo'; el.innerHTML = '<img src="img/palo-via.webp" alt=""><span>VIA<br>MANCAVE</span>'; $('stage').insertBefore(el, $('houses')); }
   el.style.display = S.mc && !['lobby', 'fine', 'rules'].includes(S.phase) ? '' : 'none';
+}
+// la cassaforte davanti al falò: chiusa, aperta (assalto riuscito) o chiusa con i due gufi guardiani (assalto fallito)
+function renderSafe() {
+  let el = $('safeBox');
+  if (!el) { el = document.createElement('div'); el.id = 'safeBox'; $('stage').insertBefore(el, $('chars')); }
+  const sf = S.mc && S.mc.safe, show = sf && !['lobby', 'fine', 'rules'].includes(S.phase);
+  // si vede com'è andata solo dalla mattina dopo, quando il gufo lo annuncia
+  const state = !show ? '' : (sf.open && sf.told) ? 'aperta' : (sf.burned && sf.told) ? 'guardata' : 'chiusa';
+  if (el.dataset.k === state) return; el.dataset.k = state;
+  el.style.display = show ? '' : 'none';
+  el.innerHTML = !show ? '' : (state === 'guardata' ? '<img class="guard l" src="img/gufo-guardia.webp" alt="">' : '') +
+    `<img class="safe ${state}" src="img/cassaforte-${state === 'aperta' ? 'aperta' : 'chiusa'}.webp" alt="">` +
+    (state === 'guardata' ? '<img class="guard r" src="img/gufo-guardia.webp" alt="">' : '');
 }
 let layout = [];
 function computeLayout() {
