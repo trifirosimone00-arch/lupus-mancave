@@ -631,7 +631,7 @@ function headerInfo() {
 
 function render() {
   const night = isNight();
-  $('bgN').classList.toggle('hidden', !night); $('bgD').classList.toggle('hidden', night);
+  $('bgN').classList.toggle('hidden', !night); $('bgD').classList.toggle('hidden', night); $('fireN').classList.toggle('hidden', !night); $('fireD').classList.toggle('hidden', night);
   // intestazione
   const [ti, ba, bb, bf] = headerInfo();
   const al = alive().length, dead = S.players.length - al;
@@ -805,11 +805,13 @@ function renderChars() {
     c.push({ img: IMG.lupo, x: 470, y: 205, w: 150, h: 230, z: 400, g: glow('rgba(255,200,60,.35)') });
     if (wolvesAlive().length > 1) c.push({ img: IMG.lupo, x: 680, y: 200, w: 150, h: 230, z: 400, g: glow('rgba(255,200,60,.35)') });
   }
-  if (S.phase === 'n_veggente') c.push({ img: IMG.veggente, x: 560, y: 250, w: 170, h: 280, z: 600, g: glow('rgba(180,110,255,.7)') });
-  if (S.phase === 'n_guardia') c.push({ img: IMG.guardia, x: 548, y: 250, w: 190, h: 280, z: 600, g: glow('rgba(94,162,255,.65)') });
-  if (S.phase === 'n_mitomane') c.push({ img: IMG.mitomane, x: 565, y: 245, w: 150, h: 290, z: 600, g: glow('rgba(224,123,208,.6)') });
-  if (S.phase === 'n_civetta') c.push({ img: IMG.civetta, x: 575, y: 240, w: 130, h: 300, z: 600, g: glow('rgba(159,201,240,.6)') });
-  if (S.phase === 'n_medium') c.push({ img: IMG.medium, x: 560, y: 250, w: 170, h: 280, z: 600, g: glow('rgba(79,209,197,.65)') });
+  // gli altri personaggi stanno in piedi DIETRO al falò, come i lupi
+  const back = (img, w, h, col) => { const k = 235 / h; c.push({ img, x: Math.round(640 - w * k / 2), y: 440 - 235, w: Math.round(w * k), h: 235, z: 400, g: glow(col) }); };
+  if (S.phase === 'n_veggente') back(IMG.veggente, 170, 280, 'rgba(180,110,255,.7)');
+  if (S.phase === 'n_guardia') back(IMG.guardia, 190, 280, 'rgba(94,162,255,.65)');
+  if (S.phase === 'n_mitomane') back(IMG.mitomane, 150, 290, 'rgba(224,123,208,.6)');
+  if (S.phase === 'n_civetta') back(IMG.civetta, 130, 300, 'rgba(159,201,240,.6)');
+  if (S.phase === 'n_medium') back(IMG.medium, 170, 280, 'rgba(79,209,197,.65)');
   const h = c.map(o => `<div class="char" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;z-index:${o.z}"><div class="aura" style="background:${o.g}"></div><img src="${o.img}" style="width:${o.w}px;height:${o.h}px;object-fit:contain" alt=""></div>`).join('');
   if ($('chars').dataset.k !== S.phase) { $('chars').innerHTML = h; $('chars').dataset.k = S.phase; }
 }

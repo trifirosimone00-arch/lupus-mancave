@@ -135,3 +135,6 @@ body.mouse #controls{opacity:1}
 .lobby .modeLink{margin-left:10px;color:#F29A3A;font-weight:700;font-size:15px}
 .exitRules{position:absolute;right:16px;top:14px;pointer-events:auto;cursor:pointer;border:1px solid rgba(242,154,58,.6);background:rgba(242,154,58,.15);color:#F4E9C8;font-family:inherit;font-weight:700;font-size:15px;border-radius:999px;padding:8px 16px}
 .exitRules:hover{background:#F29A3A;color:#1A1205}
+/* il fuoco del falò ridisegnato sopra i personaggi: così stanno DIETRO al falò */
+.fireov{position:absolute;left:540px;top:330px;width:200px;height:185px;z-index:450;pointer-events:none;transition:opacity 2.5s ease}
+.fireov.hidden{display:block!important;opacity:0}
