@@ -233,26 +233,23 @@ PH.n_inizio = async fid => {
   await sleep(2500); if (live(fid)) goto(next('n_inizio'));
 };
 
-// ULULATO (Mancave): una volta a partita, mentre i lupi scelgono, ululano INSIEME i telefoni di due lupi e di un contadino
+// IL CORVO (Mancave, opzione 'ululato'): una volta a partita, appena i lupi hanno votato e confermato la vittima, gracchiano INSIEME i telefoni di due lupi e di un innocente
 function howlNight() {
   const h = S.mc && S.mc.howl;
-  if (!mcOpt('ululato') || !h || h.done || S.night < h.night) return;
+  if (!mcOpt('ululato') || !h || h.done || S.night < h.night) return false;
   const wolves = shuffle(wolvesAlive()).slice(0, 2), good = alive().filter(p => p.role !== 'lupo');
-  if (!wolves.length || !good.length) return;
+  if (!wolves.length || !good.length) return false;
   const ring = shuffle([...wolves, rnd(good)]), night = S.night;
   h.done = true; h.told = false; h.n = ring.length; h.w = wolves.length;
   // nella partita di prova coi giocatori finti, ulula anche il tuo telefono, così lo senti
   const who = S.settings.test ? [...new Set([...ring, ...S.players.filter(p => !p.bot)])] : ring;
-  setTimeout(() => {
-    if (S.night !== night || !S.phase.startsWith('n_')) return;
-    who.forEach(p => { const c = connOf.get(p.id); if (c) net.send(c, { t: 'howl' }); });
-  }, 3000 + Math.random() * 4000);
+  who.forEach(p => { const c = connOf.get(p.id); if (c) net.send(c, { t: 'howl' }); });
+  return true;
 }
 PH.n_lupi = async fid => {
   AUDIO.sfx('ululato');
   await say('lupi'); if (!live(fid)) return;
   botsWolves(fid);
-  howlNight();
   const agreed = () => { const w = wolvesAlive(); if (!w.length) return true; const picks = w.map(x => S.nd.wolfPicks[x.id]); return picks.every(t => t && t === picks[0]); };
   // con la cassaforte i lupi possono alzarsi a cercare la chiave: la notte finisce quando tutti premono "Fatto" (o finisce il tempo)
   // assalto alla cassaforte: solo se lo scelgono tutti i lupi, una volta a partita. Quella notte finisce quando tutti premono "Fatto"
@@ -263,6 +260,7 @@ PH.n_lupi = async fid => {
   clearInterval(bell);
   if (!live(fid)) return;
   if (S.nd.assaltoGo && !S.mc.safe.open) { S.mc.safe.burned = true; S.mc.safe.night = S.night; } // assalto fallito: la cassaforte si chiude per sempre
+  if (howlNight()) { await sleep(2600); if (!live(fid)) return; } // il corvo gracchia appena i lupi hanno confermato
   await say('lupiFine'); if (live(fid)) stacco(next('n_lupi'));
 };
 const NIGHT_ORDER = ['n_mitomane', 'n_lupi', 'n_veggente', 'n_civetta', 'n_guardia', 'n_medium', 'alba'];
@@ -1195,8 +1193,8 @@ function rulesSlides() {
       text: ['Ogni giorno uno di voi, anche un lupo, riceve una <b>missione segreta</b>: «fai in modo che nessuno voti…» qualcuno.', 'Se quella persona prende <b>zero voti</b>, ti guadagni lo <b>scudo</b>.', 'Con lo scudo, quella notte i lupi non possono ucciderti e il giorno dopo non puoi uscire al voto.'],
       say: 'Ogni giorno, uno di voi, anche un lupo, riceve una missione segreta: fai in modo che nessuno voti una certa persona. Se quella persona prende zero voti, vi guadagnate lo scudo. Con lo scudo, quella notte i lupi non possono uccidervi, e il giorno dopo non potete uscire al voto.' }] : []),
     ...(on('mcUlulato') ? [{ title: 'Il corvo', night: true, imgs: ['lupo'], phone: ph('n_stacco'),
-      text: ['<b>Una volta sola</b>, la <b>prima o la seconda notte</b> (non si sa quale), mentre i lupi scelgono la vittima, <b>si sentirà un corvo</b>: gracchia da <b>tre telefoni insieme</b>, quelli di <b>due lupi e di un innocente</b>.', 'Con la benda giù ascoltate bene da dove arriva ogni corvo.', 'La mattina vi dico io cosa è successo. Poi ne parlate nella discussione: chi ha suonato si difende.', 'Per sentirlo: <b>togliete il silenzioso</b> e alzate il volume del telefono.'],
-      say: 'Una volta sola, la prima o la seconda notte, e non si sa quale, mentre i lupi scelgono la vittima, si sentirà un corvo. Gracchierà da tre telefoni insieme: quelli di due lupi, e di un innocente. Con la benda giù, ascoltate bene da dove arriva ogni corvo. La mattina vi dirò io cosa è successo, e poi ne parlerete nella discussione. Mi raccomando: togliete il silenzioso e alzate il volume del telefono.' }] : []),
+      text: ['<b>Una volta sola</b>, la <b>prima o la seconda notte</b> (non si sa quale), <b>appena i lupi hanno votato e confermato la vittima</b>, <b>si sentirà un corvo</b>: gracchia da <b>tre telefoni insieme</b>, quelli di <b>due lupi e di un innocente</b>.', 'Con la benda giù ascoltate bene da dove arriva ogni corvo.', 'La mattina vi dico io cosa è successo. Poi ne parlate nella discussione: chi ha suonato si difende.', 'Per sentirlo: <b>togliete il silenzioso</b> e alzate il volume del telefono.'],
+      say: 'Una volta sola, la prima o la seconda notte, e non si sa quale, appena i lupi hanno votato e confermato la vittima, si sentirà un corvo. Gracchierà da tre telefoni insieme: quelli di due lupi, e di un innocente. Con la benda giù, ascoltate bene da dove arriva ogni corvo. La mattina vi dirò io cosa è successo, e poi ne parlerete nella discussione. Mi raccomando: togliete il silenzioso e alzate il volume del telefono.' }] : []),
     { title: 'La fine', night: false, scene: { dead: [4, 1, 6] }, phone: ph('fine', { end: { winner: 'villaggio', roles: DEMO.map((n, i) => ({ name: n, role: i === 6 || i === 3 ? 'lupo' : i === 2 ? 'veggente' : 'contadino', alive: ![4, 1, 6, 3].includes(i) })) } }),
       text: ['Si va avanti notte dopo giorno finché una squadra vince.', 'Alla fine giro tutte le carte, sulla TV e sui telefoni.', 'Con «Nuova partita» si rigioca con gli stessi giocatori e ruoli nuovi.'],
       say: 'Si va avanti, notte dopo giorno, finché una squadra vince. Alla fine giro tutte le carte, sulla televisione e sui telefoni. E con nuova partita si ricomincia subito, con ruoli nuovi.' },
