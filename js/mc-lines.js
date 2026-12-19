@@ -124,8 +124,8 @@ window.LINES = {
   carteFinali: ["Ed ecco, finalmente, chi era chi."],
   // ---- versione Mancave ----
   soffiata: ["Stanotte qualcuno ha ricevuto una soffiata.", "Una voce nella notte: qualcuno ha ricevuto una soffiata."],
-  ululatoAlba: ["Stanotte, mentre i lupi cacciavano, tre corvi hanno gracchiato dai vostri telefoni. Due erano lupi… uno no. Chi di voi ha le orecchie buone?"],
-  ululatoAlbaUno: ["Stanotte, mentre il lupo cacciava, due corvi hanno gracchiato dai vostri telefoni. Uno era il lupo… l'altro no. Chi di voi ha le orecchie buone?"],
+  ululatoAlba: ["Stanotte, mentre i lupi cacciavano, tre corvi hanno gracchiato dai vostri telefoni. Due erano lupi… e uno era innocente. Chi di voi ha le orecchie buone?"],
+  ululatoAlbaUno: ["Stanotte, mentre il lupo cacciava, due corvi hanno gracchiato dai vostri telefoni. Uno era il lupo… l'altro era innocente. Chi di voi ha le orecchie buone?"],
   soffiataNiente: ["Stanotte i lupi non hanno fatto vittime: niente soffiata."],
   soffiataPrima: ["Niente soffiata stamattina: nessuno ha ancora votato. Dalla prossima notte, chi muore lascerà una voce."],
   sindacoCandidature: ["Il villaggio ha bisogno di un sindaco. Chi vuole candidarsi, lo dica sul telefono."],
