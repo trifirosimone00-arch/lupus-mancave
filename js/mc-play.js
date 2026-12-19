@@ -18,7 +18,7 @@ const ROLE = {
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
 // corvo (opzione ululato): il suono si sblocca al primo tocco (i telefoni non fanno suonare un sito senza un tocco)
-const HOWL = new Audio('sfx/corvo.wav'); HOWL.preload = 'auto';
+const HOWL = new Audio('sfx/corvo.mp3'); HOWL.preload = 'auto';
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 let howlReady = false;
 document.addEventListener('pointerdown', () => { if (howlReady) return; howlReady = true; HOWL.muted = true; HOWL.play().then(() => { HOWL.pause(); HOWL.currentTime = 0; HOWL.muted = false; }).catch(() => { HOWL.muted = false; howlReady = false; }); }, true);
