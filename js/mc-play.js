@@ -17,8 +17,8 @@ const ROLE = {
   civetta: { img: 'img/civetta-dipinto.webp', name: 'CIVETTA', col: '#9FC9F0', bg: '#14263A', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte, dalla prima, indichi una persona: il giorno dopo finisce per forza al faccia a faccia, oltre ai più votati." }
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
-// ululato: il suono si sblocca al primo tocco (i telefoni non fanno suonare un sito senza un tocco)
-const HOWL = new Audio('sfx/ululato.wav'); HOWL.preload = 'auto';
+// corvo (opzione ululato): il suono si sblocca al primo tocco (i telefoni non fanno suonare un sito senza un tocco)
+const HOWL = new Audio('sfx/corvo.wav'); HOWL.preload = 'auto';
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 let howlReady = false;
 document.addEventListener('pointerdown', () => { if (howlReady) return; howlReady = true; HOWL.muted = true; HOWL.play().then(() => { HOWL.pause(); HOWL.currentTime = 0; HOWL.muted = false; }).catch(() => { HOWL.muted = false; howlReady = false; }); }, true);
