@@ -8,7 +8,7 @@ const IMG = { indemoniato: 'img/indemoniato-dipinto.webp', massone: 'img/massone
 const ROLE_NAME = { indemoniato: 'INDEMONIATO', massone: 'MASSONE', criceto: 'CRICETO MANNARO', mitomane: 'MITOMANE', civetta: 'CIVETTA', lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
 const ROLE_COL = { indemoniato: ['#2E0F12', '#C8202A'], massone: ['#2B2414', '#D9B45B'], criceto: ['#3A2810', '#F29A3A'], mitomane: ['#2A1838', '#E07BD0'], civetta: ['#14263A', '#9FC9F0'], lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
 const BOT_NAMES = ['Bruno', 'Carla', 'Dario', 'Elisa', 'Franco', 'Greta', 'Ivo', 'Lina', 'Mauro', 'Nina', 'Otto', 'Paola', 'Rino', 'Tea', 'Ugo'];
-const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, v: 2, lateGuard: true, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7, mode: 'classica', mcSindaco: true, mcSoffiata: true, mcSenza: true, mcCassaforte: false, mcScudo: false };
+const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, v: 2, lateGuard: true, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7, mode: 'classica', mcSindaco: true, mcSoffiata: true, mcSenza: true, mcCassaforte: false, mcScudo: false, mcUlulato: true };
 const SAVE_KEY = 'lupus-mancave-host-mc1'; // salvataggio separato dalla Classica
 
 // ---------------- STATO ----------------
@@ -211,8 +211,9 @@ function assignRoles() {
   S.hadMitomane = S.players.some(p => p.wasMito); S.owlPick = null;
   S.night = 0; S.day = 0; S.lastGuard = null; S.lastOut = null; S.winner = null; S.deadTonight = null;
   const st = S.settings;
-  S.mc = st.mode === 'mancave' ? { opt: { sindaco: st.mcSindaco, soffiata: st.mcSoffiata, senza: st.mcSenza, cassaforte: st.mcCassaforte, scudo: st.mcScudo },
-    mayor: null, mayorOff: false, el: null, lastVotes: {}, senza: { used: false, night: null }, safe: null, mission: null, shield: null, hadShield: {}, msgs: {}, n: 0 } : null;
+  S.mc = st.mode === 'mancave' ? { opt: { sindaco: st.mcSindaco, soffiata: st.mcSoffiata, senza: st.mcSenza, cassaforte: st.mcCassaforte, scudo: st.mcScudo, ululato: st.mcUlulato },
+    mayor: null, mayorOff: false, el: null, lastVotes: {}, senza: { used: false, night: null }, safe: null, mission: null, shield: null, hadShield: {}, msgs: {}, n: 0,
+    howl: { night: st.test ? 1 : 1 + Math.floor(Math.random() * 2), done: false, told: true, n: 0, w: 0 } } : null; // ululato: una notte a caso tra la 1ª e la 2ª (nella prova sempre la 1ª)
   if (S.mc && st.mcCassaforte) { const good = S.players.filter(p => p.role !== 'lupo'); S.mc.safe = { holder: rnd(good).id, code: String(1000 + Math.floor(Math.random() * 9000)), open: false, disabled: null }; }
 }
 // messaggio segreto sul telefono di un giocatore (soffiata, missione, scudo...): si legge col PIN
@@ -232,10 +233,26 @@ PH.n_inizio = async fid => {
   await sleep(2500); if (live(fid)) goto(next('n_inizio'));
 };
 
+// ULULATO (Mancave): una volta a partita, mentre i lupi scelgono, ululano INSIEME i telefoni di due lupi e di un contadino
+function howlNight() {
+  const h = S.mc && S.mc.howl;
+  if (!mcOpt('ululato') || !h || h.done || S.night < h.night) return;
+  const wolves = shuffle(wolvesAlive()).slice(0, 2), good = alive().filter(p => p.role !== 'lupo');
+  if (!wolves.length || !good.length) return;
+  const ring = shuffle([...wolves, rnd(good)]), night = S.night;
+  h.done = true; h.told = false; h.n = ring.length; h.w = wolves.length;
+  // nella partita di prova coi giocatori finti, ulula anche il tuo telefono, così lo senti
+  const who = S.settings.test ? [...new Set([...ring, ...S.players.filter(p => !p.bot)])] : ring;
+  setTimeout(() => {
+    if (S.night !== night || !S.phase.startsWith('n_')) return;
+    who.forEach(p => { const c = connOf.get(p.id); if (c) net.send(c, { t: 'howl' }); });
+  }, 3000 + Math.random() * 4000);
+}
 PH.n_lupi = async fid => {
   AUDIO.sfx('ululato');
   await say('lupi'); if (!live(fid)) return;
   botsWolves(fid);
+  howlNight();
   const agreed = () => { const w = wolvesAlive(); if (!w.length) return true; const picks = w.map(x => S.nd.wolfPicks[x.id]); return picks.every(t => t && t === picks[0]); };
   // con la cassaforte i lupi possono alzarsi a cercare la chiave: la notte finisce quando tutti premono "Fatto" (o finisce il tempo)
   // assalto alla cassaforte: solo se lo scelgono tutti i lupi, una volta a partita. Quella notte finisce quando tutti premono "Fatto"
@@ -314,6 +331,7 @@ const dayFirst = () => (MC() && mcOpt('sindaco') && !mayorId() && !S.mc.mayorOff
 // cose della Mancave che succedono all'alba
 async function mcDawn(fid, victim, senzaChosen) {
   const mc = S.mc;
+  if (mc.howl && mc.howl.done && !mc.howl.told) { mc.howl.told = true; AUDIO.sfx('ululato'); await say(mc.howl.w >= 2 ? 'ululatoAlba' : 'ululatoAlbaUno'); if (!live(fid)) return false; }
   // la soffiata: un vivo a caso scopre l'ultimo voto del morto. Col "senza tracce" il gufo la annuncia lo stesso, ma non arriva a nessuno
   if (mcOpt('soffiata') && victim && S.night >= 2) {
     if (senzaChosen) { mc.senza.used = true; mc.senza.night = S.night; }
@@ -1176,6 +1194,9 @@ function rulesSlides() {
     ...(on('mcScudo') ? [{ title: 'Lo scudo', night: false, scene: { dead: [4] }, phone: ph('d_discussione', { timerLeft: 140000, day: 2, ...msg('missione', 'Missione segreta di oggi: fai in modo che nessuno voti Anna nel voto del villaggio. Se Anna prende zero voti, ti guadagni lo scudo.') }),
       text: ['Ogni giorno uno di voi, anche un lupo, riceve una <b>missione segreta</b>: «fai in modo che nessuno voti…» qualcuno.', 'Se quella persona prende <b>zero voti</b>, ti guadagni lo <b>scudo</b>.', 'Con lo scudo, quella notte i lupi non possono ucciderti e il giorno dopo non puoi uscire al voto.'],
       say: 'Ogni giorno, uno di voi, anche un lupo, riceve una missione segreta: fai in modo che nessuno voti una certa persona. Se quella persona prende zero voti, vi guadagnate lo scudo. Con lo scudo, quella notte i lupi non possono uccidervi, e il giorno dopo non potete uscire al voto.' }] : []),
+    ...(on('mcUlulato') ? [{ title: "L'ululato", night: true, imgs: ['lupo'], phone: ph('n_stacco'),
+      text: ['<b>Una notte</b> a partita, mentre i lupi scelgono la vittima, <b>tre telefoni ululano insieme</b>: <b>due di lupi e uno di un contadino</b>.', 'Con la benda giù ascoltate bene da dove arriva ogni ululato.', 'La mattina vi dico io che è successo. Poi ne parlate nella discussione: chi ha suonato si difende.', 'Per sentirlo: <b>togliete il silenzioso</b> e alzate il volume del telefono.'],
+      say: 'Una notte, durante la partita, mentre i lupi scelgono la vittima, tre telefoni ululeranno tutti insieme: due sono di lupi, e uno di un contadino. Con la benda giù, ascoltate bene da dove arriva ogni ululato. La mattina vi dirò io cosa è successo, e poi ne parlerete nella discussione. Mi raccomando: togliete il silenzioso e alzate il volume del telefono.' }] : []),
     { title: 'La fine', night: false, scene: { dead: [4, 1, 6] }, phone: ph('fine', { end: { winner: 'villaggio', roles: DEMO.map((n, i) => ({ name: n, role: i === 6 || i === 3 ? 'lupo' : i === 2 ? 'veggente' : 'contadino', alive: ![4, 1, 6, 3].includes(i) })) } }),
       text: ['Si va avanti notte dopo giorno finché una squadra vince.', 'Alla fine giro tutte le carte, sulla TV e sui telefoni.', 'Con «Nuova partita» si rigioca con gli stessi giocatori e ruoli nuovi.'],
       say: 'Si va avanti, notte dopo giorno, finché una squadra vince. Alla fine giro tutte le carte, sulla televisione e sui telefoni. E con nuova partita si ricomincia subito, con ruoli nuovi.' },
@@ -1276,14 +1297,14 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; mcUi();
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; $('mUlulato').checked = s.mcUlulato ?? true; mcUi();
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
-  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; s.mode = 'mancave'; s.mcSindaco = $('mSindaco').checked; s.mcSoffiata = $('mSoffiata').checked; s.mcSenza = $('mSenza').checked; s.mcCassaforte = $('mCassaforte').checked; s.mcScudo = $('mScudo').checked; }
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; s.mode = 'mancave'; s.mcSindaco = $('mSindaco').checked; s.mcSoffiata = $('mSoffiata').checked; s.mcSenza = $('mSenza').checked; s.mcCassaforte = $('mCassaforte').checked; s.mcScudo = $('mScudo').checked; s.mcUlulato = $('mUlulato').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };

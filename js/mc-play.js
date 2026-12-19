@@ -17,6 +17,12 @@ const ROLE = {
   civetta: { img: 'img/civetta-dipinto.webp', name: 'CIVETTA', col: '#9FC9F0', bg: '#14263A', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte, dalla prima, indichi una persona: il giorno dopo finisce per forza al faccia a faccia, oltre ai più votati." }
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
+// ululato: il suono si sblocca al primo tocco (i telefoni non fanno suonare un sito senza un tocco)
+const HOWL = new Audio('sfx/ululato.wav'); HOWL.preload = 'auto';
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+let howlReady = false;
+document.addEventListener('pointerdown', () => { if (howlReady) return; howlReady = true; HOWL.muted = true; HOWL.play().then(() => { HOWL.pause(); HOWL.currentTime = 0; HOWL.muted = false; }).catch(() => { HOWL.muted = false; howlReady = false; }); }, true);
+function howl() { window.__howls = (window.__howls || 0) + 1; try { HOWL.muted = false; HOWL.volume = 1; HOWL.currentTime = 0; HOWL.play().catch(() => {}); } catch (e) {} try { navigator.vibrate && navigator.vibrate([250, 120, 400]); } catch (e) {} }
 let peek = false; // la carta rivista si mostra coperta: si gira solo toccandola
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
 // ---- Mancave: PIN, taccuino, messaggi segreti ----
@@ -44,6 +50,7 @@ function connect() {
 }
 function onMsg(m) {
   if (m.t === 'welcome') { me = { pid: m.pid, name: m.name }; localStorage.setItem(KEY, JSON.stringify(me)); return; }
+  if (m.t === 'howl') { howl(); return; }
   if (m.t === 'kicked') { me = null; st = null; localStorage.removeItem(KEY); render(); setTimeout(() => alert('Sei stato tolto dalla partita. Se vuoi, rientra con un nome.'), 50); return; }
   if (m.t === 'nameTaken') { alert('Questo nome è già preso, scegline un altro.'); me = null; render(); return; }
   if (m.t === 'late') { st = { phase: 'late' }; render(); return; }
