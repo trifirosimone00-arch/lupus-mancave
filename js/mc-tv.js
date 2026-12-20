@@ -8,13 +8,15 @@ const IMG = { indemoniato: 'img/indemoniato-dipinto.webp', massone: 'img/massone
 const ROLE_NAME = { indemoniato: 'INDEMONIATO', massone: 'MASSONE', criceto: 'CRICETO MANNARO', mitomane: 'MITOMANE', civetta: 'CIVETTA', lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
 const ROLE_COL = { indemoniato: ['#2E0F12', '#C8202A'], massone: ['#2B2414', '#D9B45B'], criceto: ['#3A2810', '#F29A3A'], mitomane: ['#2A1838', '#E07BD0'], civetta: ['#14263A', '#9FC9F0'], lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
 const BOT_NAMES = ['Bruno', 'Carla', 'Dario', 'Elisa', 'Franco', 'Greta', 'Ivo', 'Lina', 'Mauro', 'Nina', 'Otto', 'Paola', 'Rino', 'Tea', 'Ugo'];
-const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, v: 2, lateGuard: true, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7, mode: 'classica', mcSindaco: true, mcSoffiata: true, mcSenza: true, mcCassaforte: false, mcScudo: false, mcUlulato: true };
+const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, v: 2, lateGuard: false, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7, mode: 'classica', mcSindaco: true, mcSoffiata: true, mcSenza: true, mcCassaforte: false, mcScudo: false, mcUlulato: true };
 const SAVE_KEY = 'lupus-mancave-host-mc1'; // salvataggio separato dalla Classica
 
 // ---------------- STATO ----------------
 let S = load() || fresh();
 S.settings.mode = 'mancave'; // questa pagina è sempre la versione Mancave
 if (!S.settings.v) { S.settings = { ...DEFAULTS, ...S.settings, v: 2, gapSec: 3 }; }
+// dic 2026: la guardia di base protegge già dalla prima notte (una volta sola, anche per le impostazioni già salvate)
+if (!S.settings.lg1) { S.settings.lateGuard = false; S.settings.lg1 = true; }
 function fresh(room) {
   return { room: room || makeRoom(), phase: 'lobby', settings: { ...DEFAULTS, ...((load() || {}).settings || {}) }, players: [],
     night: 0, day: 0, nd: null, dd: null, lastGuard: null, lastOut: null, owl: '', timer: null, countdown: 0, winner: null, deadTonight: null };
@@ -268,7 +270,7 @@ function next(ph) {
   let i = NIGHT_ORDER.indexOf(ph) + 1;
   while (i < NIGHT_ORDER.length - 1) {
     const r = { n_mitomane: 'mitomane', n_lupi: 'lupo', n_veggente: 'veggente', n_civetta: 'civetta', n_guardia: 'guardia', n_medium: 'medium' }[NIGHT_ORDER[i]];
-    const late = S.night === 1 && (r === 'medium' || (r === 'guardia' && (S.settings.lateGuard ?? true)));
+    const late = S.night === 1 && (r === 'medium' || (r === 'guardia' && (S.settings.lateGuard ?? false)));
     const ok = r === 'lupo' || (r === 'mitomane' ? S.night === 2 && S.hadMitomane : hasRole(r));
     if (ok && !late) break; i++;
   }
@@ -756,7 +758,7 @@ function botsBring(fid) {
 // ---------------- VISTA PER OGNI TELEFONO ----------------
 function viewFor(p) {
   const al = alive().map(x => ({ id: x.id, name: x.name, bot: !!x.bot }));
-  const v = { t: 'state', game: S.gameId || '', rules: { lateGuard: S.settings.lateGuard ?? true, ghostVote: S.settings.ghostVote ?? true }, phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
+  const v = { t: 'state', game: S.gameId || '', rules: { lateGuard: S.settings.lateGuard ?? false, ghostVote: S.settings.ghostVote ?? true }, phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
     players: S.players.map(x => ({ id: x.id, name: x.name, alive: x.alive })), timerLeft: S.timer ? Math.max(0, S.timer.left) : null, paused, night: S.night, day: S.day, owl: S.owl };
   const nd = S.nd, dd = S.dd;
   if (S.phase === 'lobby') v.lobby = { names: S.players.map(x => x.name), mancave: S.settings.mode === 'mancave' };
@@ -1110,7 +1112,7 @@ function startGame() {
 const DEMO = ['Marco', 'Sara', 'Luca', 'Giulia', 'Pietro', 'Anna', 'Paolo', 'Chiara'];
 function rulesSlides() {
   const st = S.settings, B = (txt, bg, fg, hot) => [txt, bg, fg, hot];
-  const lg = st.lateGuard ?? true, gv = st.ghostVote ?? true;
+  const lg = st.lateGuard ?? false, gv = st.ghostVote ?? true;
   const pl = DEMO.map((n, i) => ({ id: 'demo' + i, name: n, alive: true }));
   const opts = ids => ids.map(i => ({ id: 'demo' + i, name: DEMO[i] }));
   const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg, ghostVote: gv }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
@@ -1294,7 +1296,7 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('sGuardSelf').checked = !!s.guardSelf; $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; $('mUlulato').checked = s.mcUlulato ?? true; mcUi();
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? false; $('sGuardSelf').checked = !!s.guardSelf; $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; $('mUlulato').checked = s.mcUlulato ?? true; mcUi();
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {

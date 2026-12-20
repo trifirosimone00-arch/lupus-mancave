@@ -74,7 +74,7 @@ function cardHtml(role, on) {
   const r = ROLE[role];
   return `<div class="cardwrap"><div class="flip ${on ? 'on' : ''}" id="flip">
     <div class="face back"><img src="img/luna-carta.webp" alt=""><div class="lab"><b>LUPUS</b><span>DELLA MANCAVE</span></div></div>
-    <div class="face front" style="background:${r.bg};border-color:${r.col}"><img src="${r.img}" alt=""><b>${r.name}</b><p>${esc(typeof r.desc === 'function' ? r.desc(st && st.rules ? st.rules.lateGuard : true) : r.desc)}${st && st.me && st.me.mates && st.me.mates.length ? '<br><b style="font-size:16px;color:' + r.col + '">L\'altro massone è ' + esc(st.me.mates.join(', ')) + '</b>' : ''}</p><small style="color:${r.col}">${r.team}</small></div>
+    <div class="face front" style="background:${r.bg};border-color:${r.col}"><img src="${r.img}" alt=""><b>${r.name}</b><p>${esc(typeof r.desc === 'function' ? r.desc(st && st.rules ? st.rules.lateGuard : false) : r.desc)}${st && st.me && st.me.mates && st.me.mates.length ? '<br><b style="font-size:16px;color:' + r.col + '">L\'altro massone è ' + esc(st.me.mates.join(', ')) + '</b>' : ''}</p><small style="color:${r.col}">${r.team}</small></div>
   </div></div>`;
 }
 function phaseTitle(s) { return s.phase.startsWith('n_') || s.phase === 'reveal' ? 'NOTTE ' + (s.night || 1) : s.phase === 'fine' ? 'FINE' : 'GIORNO ' + s.day; }
