@@ -136,7 +136,7 @@ function render() {
   else if (s.guard) {
     const g = s.guard;
     if (g.target) h = `${top(phaseTitle(s), 'GUARDIA', '#5EA2FF', '#0A1630')}<div class="center"><img src="img/guardia-dipinto.webp" style="height:170px" alt=""><h2>Stanotte proteggi ${esc((s.players.find(p => p.id === g.target) || {}).name)}</h2><p class="muted">Rimetti la benda quando te lo dice il gufo.</p></div>`;
-    else h = `${top(phaseTitle(s), 'GUARDIA', '#5EA2FF', '#0A1630')}<h2>Chi proteggi stanotte?</h2><p class="note">Non puoi proteggere te stesso${g.last ? ', né ' + esc(g.last) + ' come ieri' : ''}.</p>${optList(g.options)}<div class="bottom"><button class="btn" id="ok" ${sel ? '' : 'disabled'}>Proteggi</button></div>`;
+    else h = `${top(phaseTitle(s), 'GUARDIA', '#5EA2FF', '#0A1630')}<h2>Chi proteggi stanotte?</h2><p class="note">${g.self ? 'Puoi proteggere anche te stesso' + (g.last ? ', ma non ' + esc(g.last) + ' come ieri' : '') : 'Non puoi proteggere te stesso' + (g.last ? ', né ' + esc(g.last) + ' come ieri' : '')}.</p>${optList(g.options)}<div class="bottom"><button class="btn" id="ok" ${sel ? '' : 'disabled'}>Proteggi</button></div>`;
   }
   else if (s.medium) {
     const md = s.medium;

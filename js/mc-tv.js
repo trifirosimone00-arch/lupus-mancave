@@ -85,7 +85,7 @@ function act(pid, m) {
       p.role = t.role === 'lupo' ? 'lupo' : t.role === 'veggente' ? 'veggente' : 'contadino'; nd.mitoResult = p.role; changed(); wake(); } break;
     case 'owlPick': if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta' && !nd.owlTarget && validTarget(m.target, x => x.id !== pid)) { nd.owlTarget = m.target; changed(); wake(); } break;
     case 'seerPick': if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && p.id === (roleAlive('veggente') || {}).id && !nd.seerTarget && validTarget(m.target, x => x.id !== pid)) { nd.seerTarget = m.target; nd.seerResult = P(m.target).role === 'lupo'; changed(); wake(); } break;
-    case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => x.id !== pid && x.id !== S.lastGuard)) { nd.guardTarget = m.target; changed(); wake(); } break;
+    case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => guardOk(x, pid))) { nd.guardTarget = m.target; changed(); wake(); } break;
     case 'mediumOk': if (S.phase === 'n_medium' && p.role === 'medium') { nd.mediumOk = true; wake(); } break;
     case 'done': if (((S.phase === 'd_turni' || S.phase === 'd_spareggio') && dd.speaker === pid) || (S.phase === 'd_ultima' && dd.out === pid)) { dd.spoke[pid] = true; changed(); wake(); } break;
     case 'gvote': if (S.phase === 'd_turni' && dd.ghostVoting && !p.alive && !dd.gvotes[pid] && validTarget(m.target)) { dd.gvotes[pid] = m.target; changed(); wake(); } break;
@@ -660,6 +660,8 @@ PH.d_ultima = async fid => {
   if (checkWin()) return;
   await sleep(1500); if (live(fid)) goto('n_inizio');
 };
+// chi può proteggere la guardia: se stessa e la stessa persona di ieri solo se gli interruttori lo permettono
+function guardOk(x, gid) { return (S.settings.guardSelf || x.id !== gid) && (S.settings.guardSame || x.id !== S.lastGuard); }
 function checkWin() {
   const w = wolvesAlive().length, o = alive().length - w;
   let win = w === 0 ? 'villaggio' : w >= o ? 'lupi' : null;
@@ -719,7 +721,7 @@ function botsRole(fid, role) {
   if (role === 'mitomane') return botLater(fid, 3000 + Math.random() * 4000, () => act(p.id, { t: 'mitoPick', target: rnd(alive().filter(x => x.id !== p.id)).id }));
   botLater(fid, 3000 + Math.random() * 4000, () => {
     if (role === 'veggente') { const o = alive().filter(x => x.id !== p.id); act(p.id, { t: 'seerPick', target: rnd(o).id }); }
-    if (role === 'guardia') { const o = alive().filter(x => x.id !== p.id && x.id !== S.lastGuard); if (o.length) act(p.id, { t: 'guardPick', target: rnd(o).id }); }
+    if (role === 'guardia') { const o = alive().filter(x => guardOk(x, p.id)); if (o.length) act(p.id, { t: 'guardPick', target: rnd(o).id }); }
     if (role === 'medium') act(p.id, { t: 'mediumOk' });
     if (role === 'civetta') { const o = alive().filter(x => x.id !== p.id); act(p.id, { t: 'owlPick', target: rnd(o).id }); }
   });
@@ -787,7 +789,7 @@ function viewFor(p) {
   if (S.phase === 'n_mitomane' && p.alive && p.wasMito && (!p.mitoDone || nd.mitoTarget)) v.mito = { options: al.filter(x => x.id !== p.id), target: nd.mitoTarget, targetName: nd.mitoTarget ? name(nd.mitoTarget) : null, result: nd.mitoResult || null };
   if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta') v.civetta = { options: al.filter(x => x.id !== p.id), target: nd.owlTarget, targetName: nd.owlTarget ? name(nd.owlTarget) : null };
   if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && !lostPower('veggente') && p.id === (roleAlive('veggente') || {}).id) v.seer = { options: al.filter(x => x.id !== p.id), target: nd.seerTarget, result: nd.seerTarget ? nd.seerResult : null, targetName: nd.seerTarget ? name(nd.seerTarget) : null };
-  if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !lostPower('guardia')) v.guard = { options: al.filter(x => x.id !== p.id && x.id !== S.lastGuard), target: nd.guardTarget, last: S.lastGuard ? name(S.lastGuard) : null };
+  if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !lostPower('guardia')) v.guard = { options: al.filter(x => guardOk(x, p.id)), target: nd.guardTarget, last: S.lastGuard && !S.settings.guardSame ? name(S.lastGuard) : null, self: !!S.settings.guardSelf };
   if (S.phase === 'n_medium' && p.alive && p.role === 'medium' && !lostPower('medium')) v.medium = S.lastOut ? { name: name(S.lastOut.id), wolf: S.lastOut.wolf, used: !!S.nd.mediumOk } : { none: true, used: !!S.nd.mediumOk };
   if (dd) {
     v.speaker = dd.speaker ? { id: dd.speaker, name: name(dd.speaker) } : null; v.voting = !!dd.voting;
@@ -1141,8 +1143,8 @@ function rulesSlides() {
       text: ['Ogni notte, dalla prima, tocca un nome.', 'Il telefono le dice subito se quella persona <b>è un lupo</b> oppure no.', 'Di giorno decide lei se dirlo, quando e come.'],
       say: 'La veggente, ogni notte, tocca un nome sul telefono, e il telefono le dice subito se quella persona è un lupo oppure no. Di giorno decide lei se dirlo, e come.' },
     { title: 'La guardia', night: true, imgs: ['guardia'], phone: ph('n_guardia', { night: 2, me: { role: 'guardia' }, guard: { options: opts([0, 2, 3, 4, 5, 6, 7]).filter(o => o.id !== 'demo0'), target: null, last: 'Sara' } }, { sel: 'demo3' }),
-      text: [`Ogni notte, ${lg ? 'dalla seconda' : 'dalla prima'}, tocca il nome di chi vuole proteggere e preme <b>«Proteggi»</b>.`, 'Se i lupi scelgono proprio lui, quella notte non muore nessuno.', 'Non può proteggere se stessa, né la stessa persona due notti di fila.'],
-      say: `La guardia, ${lg ? 'dalla seconda notte' : 'ogni notte'}, tocca il nome di chi vuole proteggere. Se i lupi scelgono proprio quella persona, non muore nessuno. Non può proteggere se stessa, né la stessa persona due notti di fila.` },
+      text: [`Ogni notte, ${lg ? 'dalla seconda' : 'dalla prima'}, tocca il nome di chi vuole proteggere e preme <b>«Proteggi»</b>.`, 'Se i lupi scelgono proprio lui, quella notte non muore nessuno.', st.guardSelf && st.guardSame ? 'Può proteggere anche se stessa, e anche la stessa persona più notti di fila.' : st.guardSelf ? 'Può proteggere anche se stessa, ma non la stessa persona due notti di fila.' : st.guardSame ? 'Non può proteggere se stessa, ma può proteggere la stessa persona più notti di fila.' : 'Non può proteggere se stessa, né la stessa persona due notti di fila.'],
+      say: `La guardia, ${lg ? 'dalla seconda notte' : 'ogni notte'}, tocca il nome di chi vuole proteggere. Se i lupi scelgono proprio quella persona, non muore nessuno. ${st.guardSelf && st.guardSame ? 'Può proteggere anche se stessa, e anche la stessa persona più notti di fila.' : st.guardSelf ? 'Può proteggere anche se stessa, ma non la stessa persona due notti di fila.' : st.guardSame ? 'Non può proteggere se stessa, ma può proteggere la stessa persona più notti di fila.' : 'Non può proteggere se stessa, né la stessa persona due notti di fila.'}` },
     { title: 'La medium', night: true, imgs: ['medium'], phone: ph('n_medium', { night: 2, me: { role: 'medium' }, medium: { name: 'Pietro', wolf: false } }),
       text: ['Dalla seconda notte, il telefono le dice se l\'ultimo cacciato col voto <b>era un lupo</b>.', 'Preme «Ho visto» e rimette la benda.', 'Chiamo ogni ruolo anche se è morto: aspetto lo stesso, così nessuno capisce chi c\'è ancora.'],
       say: 'La medium, dalla seconda notte, scopre sul telefono se l\'ultimo cacciato dal villaggio era un lupo. Ricordate: chiamo tutti i ruoli anche quando sono morti, e aspetto lo stesso, così nessuno capisce chi c\'è ancora.' },
@@ -1292,14 +1294,14 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; $('mUlulato').checked = s.mcUlulato ?? true; mcUi();
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? true; $('sGuardSelf').checked = !!s.guardSelf; $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; $('mUlulato').checked = s.mcUlulato ?? true; mcUi();
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
-  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; s.mode = 'mancave'; s.mcSindaco = $('mSindaco').checked; s.mcSoffiata = $('mSoffiata').checked; s.mcSenza = $('mSenza').checked; s.mcCassaforte = $('mCassaforte').checked; s.mcScudo = $('mScudo').checked; s.mcUlulato = $('mUlulato').checked; }
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.guardSelf = $('sGuardSelf').checked; s.guardSame = $('sGuardSame').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; s.mode = 'mancave'; s.mcSindaco = $('mSindaco').checked; s.mcSoffiata = $('mSoffiata').checked; s.mcSenza = $('mSenza').checked; s.mcCassaforte = $('mCassaforte').checked; s.mcScudo = $('mScudo').checked; s.mcUlulato = $('mUlulato').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
@@ -1312,7 +1314,7 @@ function mcUi() {
 ['sModeC', 'sModeM', 'mSindaco', 'mSoffiata', 'mSenza', 'mCassaforte', 'mScudo'].forEach(id => $(id).addEventListener('change', mcUi));
 function rolesUi() {
   const lobby = S.phase === 'lobby';
-  ['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost', 'sLateGuard', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => $(id).disabled = !lobby);
+  ['sGuardSelf', 'sGuardSame', 'sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost', 'sLateGuard', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => $(id).disabled = !lobby);
   $('sRolesBox').classList.toggle('off', !$('sRolesManual').checked);
   const n = S.players.filter(p => !p.bot).length + ($('sTest').checked ? (parseInt($('sBots').value, 10) || 0) : 0);
   const st = { optIndemoniato: $('oIndemoniato').checked, optMassoni: $('oMassoni').checked, optCivetta: $('oCivetta').checked, optMitomane: $('oMitomane').checked, optCriceto: $('oCriceto').checked, rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
@@ -1321,7 +1323,7 @@ function rolesUi() {
   const plan = rolePlan(n, st), c = r => plan.roles.filter(x => x === r).length;
   $('sRolesMsg').textContent = `Con ${n} giocatori: ${c('lupo')} lupi, ${['veggente', 'guardia', 'medium', 'indemoniato', 'civetta', 'mitomane', 'criceto'].filter(c).concat(c('massone') ? ['2 massoni'] : []).join(', ') || 'nessun ruolo speciale'}, ${n - plan.roles.length} contadini. ${plan.note}`;
 }
-['sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
+['sGuardSelf', 'sGuardSame', 'sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
 $('sElTest').onclick = async () => {
   AUDIO.init(); AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim());
   $('sElMsg').textContent = 'Provo…';
