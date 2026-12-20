@@ -472,10 +472,7 @@ PH.d_ballvoto = async fid => {
 PH.d_ultima = async fid => {
   const dd = S.dd; dd.spoke = {};
   AUDIO.setMusicQuiet(true);
-  await say('esce', { nome: name(dd.out) }); if (!live(fid)) return;
-  botDone(fid, dd.out);
-  await waitFor(S.settings.lastSec, () => dd.spoke[dd.out], { tick: true, graceMs: 200 });
-  if (!live(fid)) return;
+  await say('esce', { nome: name(dd.out) }); if (!live(fid)) return; // regola vera: chi esce non ha l'ultima parola
   const p = P(dd.out); p.alive = false; S.lastOut = { id: p.id, wolf: p.role === 'lupo' }; changed();
   AUDIO.setMusicQuiet(false); AUDIO.sfx('fuoco');
   await say('addio', { nome: p.name }); if (!live(fid)) return;
@@ -623,7 +620,7 @@ function headerInfo() {
     d_turni: [G, 'SOSPETTI E VOTO A TURNO', '#F2C14A', '#1A1205'], d_discussione: [G, 'DISCUSSIONE' + t, '#F2C14A', '#1A1205'],
     d_voto: [G, 'VOTO SEGRETO' + t, '#3FA66B', '#FFFFFF'], d_lettura: [G, 'ECCO I VOTI', '#E2552B', '#FFFFFF'],
     d_spareggio: [G, 'BALLOTTAGGIO' + t, '#E2552B', '#FFFFFF'], d_porta: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'], d_faccia: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'],
-    d_ballvoto: [G, 'VOTO FINALE' + t, '#D7262B', '#FFFFFF'], d_ultima: [G, 'ULTIMA PAROLA' + t, '#D7262B', '#FFFFFF'],
+    d_ballvoto: [G, 'VOTO FINALE' + t, '#D7262B', '#FFFFFF'], d_ultima: [G, 'ESCE', '#D7262B', '#FFFFFF'],
     fine: ['FINE', 'PARTITA FINITA', S.winner === 'lupi' ? '#C8202A' : '#F2C14A', S.winner === 'lupi' ? '#FFFFFF' : '#1A1205']
   };
   return m[S.phase] || ['', '', '#F29A3A', '#000'];
@@ -734,7 +731,7 @@ function houseState(id) {
         if (dd.ballot.includes(id)) { const b = dd.bshown[id] || 0; const by = dd.top.find(t => dd.bring[t] === id); badge = b ? [votesTxt(id, dd.bvoters), '#F29A3A', '#1A1205'] : [by && !dd.top.includes(id) ? 'portato da ' + name(by) : 'al faccia a faccia', '#D7262B', '#fff']; hot = true; }
         else if (p.alive) { dim = true; badge = dd.bvotes[id] ? ['✓ votato', '#3FA66B', '#fff'] : null; }
       }
-      if (ph === 'd_ultima') { if (dd.out === id) { badge = ['ESCE · ULTIMA PAROLA', '#D7262B', '#fff']; hot = true; } else if (p.alive) dim = true; }
+      if (ph === 'd_ultima') { if (dd.out === id) { badge = ['ESCE', '#D7262B', '#fff']; hot = true; } else if (p.alive) dim = true; }
     }
   }
   return { badge, hot, spot, dim };
@@ -927,9 +924,9 @@ function rulesSlides() {
       phone: ph('d_ballvoto', { timerLeft: 20000, bvote: { options: [{ id: 'demo1', name: 'Sara', note: '' }, { id: 'demo6', name: 'Paolo', note: '' }], mine: null, inBallot: false } }, { sel: 'demo6' }),
       text: ['I <b>due più votati</b> vanno al <b>faccia a faccia</b> e si sfidano, col timer.', 'Se c\'è un pareggio, chi è a pari ha 30 secondi per difendersi e si fa un <b>ballottaggio</b>.', 'Se ha preso voti uno solo, può portarsi dietro qualcuno.', 'Poi tutti gli altri votano <b>in segreto</b> sul telefono. I due accusati non votano.'],
       say: 'I due più votati vanno al faccia a faccia, e si sfidano. Se c\'è un pareggio, chi è a pari ha trenta secondi per difendersi e si fa un ballottaggio. Se invece ha preso voti uno solo, può portarsi dietro qualcuno. Poi tutti gli altri votano in segreto sul telefono: i due accusati non votano.' },
-    { title: 'Chi esce', night: false, scene: { dead: [4, 1] }, phone: ph('d_ultima', { me: { id: 'demo1', name: 'Sara' }, out: { id: 'demo1', name: 'Sara' }, timerLeft: 12000 }),
-      text: ['Io svelo i voti del faccia a faccia uno alla volta.', 'Chi prende più voti ha <b>15 secondi</b> per l\'ultima parola, poi preme «Ho finito».', 'La sua casa brucia, ma <b>la sua carta resta segreta</b> fino alla fine.', 'Se resta il pareggio anche dopo una nuova votazione, quel giorno non esce nessuno.'],
-      say: 'Poi svelo i voti del faccia a faccia, uno alla volta. Chi ne prende di più ha quindici secondi per un\'ultima parola. Poi la sua casa brucia, ma la sua carta resta segreta fino alla fine. Se resta il pareggio anche dopo una seconda votazione, quel giorno non esce nessuno. E torna la notte.' },
+    { title: 'Chi esce', night: false, scene: { dead: [4, 1] }, phone: ph('d_ultima', { me: { id: 'demo1', name: 'Sara' }, out: { id: 'demo1', name: 'Sara' } }),
+      text: ['Io svelo i voti del faccia a faccia uno alla volta.', 'Chi prende più voti <b>esce subito, in silenzio</b>: niente ultima parola, e da quel momento non può più parlare.', 'La sua casa brucia, ma <b>la sua carta resta segreta</b> fino alla fine.', 'Se resta il pareggio anche dopo una nuova votazione, quel giorno non esce nessuno.'],
+      say: 'Poi svelo i voti del faccia a faccia, uno alla volta. Chi ne prende di più esce subito, in silenzio: niente ultima parola, e da quel momento non può più parlare. La sua casa brucia, ma la sua carta resta segreta fino alla fine. Se resta il pareggio anche dopo una seconda votazione, quel giorno non esce nessuno. E torna la notte.' },
     { title: 'La fine', night: false, scene: { dead: [4, 1, 6] }, phone: ph('fine', { end: { winner: 'villaggio', roles: DEMO.map((n, i) => ({ name: n, role: i === 6 || i === 3 ? 'lupo' : i === 2 ? 'veggente' : 'contadino', alive: ![4, 1, 6, 3].includes(i) })) } }),
       text: ['Si va avanti notte dopo giorno finché una squadra vince.', 'Alla fine giro tutte le carte, sulla TV e sui telefoni.', 'Con «Nuova partita» si rigioca con gli stessi giocatori e ruoli nuovi.'],
       say: 'Si va avanti, notte dopo giorno, finché una squadra vince. Alla fine giro tutte le carte, sulla televisione e sui telefoni. E con nuova partita si ricomincia subito, con ruoli nuovi.' },

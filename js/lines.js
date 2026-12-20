@@ -108,8 +108,8 @@ window.LINES = {
   pareggio: ["Pareggio! Si rivota, solo tra {lista}."],
   pareggioFinale: ["Ancora pareggio. Il villaggio non riesce a decidere: oggi non esce nessuno."],
   esce: [
-    "Il villaggio ha deciso: {nome} esce. {nome}, hai un'ultima parola?",
-    "{nome}, il villaggio ti caccia. Ultima parola, prima di andartene?"
+    "Il villaggio ha deciso: {nome} esce. Da adesso, {nome}, non puoi più parlare.",
+    "{nome}, il villaggio ti caccia. Esci in silenzio: da adesso non puoi più parlare."
   ],
   addio: [
     "Addio, {nome}. Nessuno saprà mai cos'eri davvero.",

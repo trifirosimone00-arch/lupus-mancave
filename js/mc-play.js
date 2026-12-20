@@ -195,8 +195,8 @@ function render() {
   else if (s.bvote) h = voteScreen(s, s.bvote.options, s.bvote.mine, 'bvote', 'Chi deve uscire?', 'Si vota solo tra chi è al faccia a faccia.' + (s.bvote.inBallot ? " Il tuo nome non c'è: non puoi votarti." : ''), 'FACCIA A FACCIA', '#D7262B', '#fff');
   else if (ph === 'd_ballvoto') h = `${top(phaseTitle(s), 'FACCIA A FACCIA', '#D7262B', '#fff')}<div class="center"><h1>Il villaggio vota</h1><p class="note">Sei al faccia a faccia: come nel gioco originale, tu non voti. Incrocia le dita…</p></div>`;
   else if (ph === 'd_ultima') {
-    if (s.out && s.out.id === m.id) h = `${top(phaseTitle(s), 'ULTIMA PAROLA', '#D7262B', '#fff')}<div class="center"><h1>Il villaggio ti caccia</h1><div class="timer"><b data-t>${fmt(left()) || '…'}</b><span class="muted">rimasti</span></div><p class="note">Hai qualche secondo per un'ultima frase. Puoi dire quello che vuoi… ma nessuno potrà verificarlo.</p></div><div class="bottom"><button class="btn big red" id="done">Ho finito</button></div>`;
-    else h = `${top(phaseTitle(s), 'ULTIMA PAROLA', '#D7262B', '#fff')}<div class="center"><p class="muted">ESCE</p><h1>${esc(s.out ? s.out.name : '')}</h1><p class="note">Ascolta la sua ultima parola.</p></div>`;
+    if (s.out && s.out.id === m.id) h = `${top(phaseTitle(s), 'ESCI', '#D7262B', '#fff')}<div class="center"><h1>Il villaggio ti caccia</h1><p class="note">Esci in silenzio: da adesso <b>non puoi più parlare</b>, né dire chi eri.</p></div>`;
+    else h = `${top(phaseTitle(s), 'ESCE', '#D7262B', '#fff')}<div class="center"><p class="muted">ESCE</p><h1>${esc(s.out ? s.out.name : '')}</h1><p class="note">Esce in silenzio, senza ultima parola.</p></div>`;
   }
   else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
 
