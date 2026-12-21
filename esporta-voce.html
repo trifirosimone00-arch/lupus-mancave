@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Esporta la voce del gufo</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0B1230;color:#F4E9C8;font-family:system-ui,sans-serif}
+.box{max-width:560px;padding:36px;border:2px solid #F2C14A;border-radius:22px;background:rgba(8,10,24,.7);text-align:center}
+h1{margin:0 0 12px;color:#F2C14A;font-size:28px}
+p{line-height:1.5;font-size:17px}
+button{margin-top:14px;font-size:20px;font-weight:700;padding:14px 28px;border:0;border-radius:14px;background:#F2C14A;color:#1A1205;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+#stato{margin-top:18px;font-weight:600;min-height:1.5em}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Esporta la voce del gufo</h1>
+  <p>Questa pagina prende tutte le frasi che il gufo ha già detto su questo computer con la voce di ElevenLabs e le mette in un file, <b>voce-gufo.json</b>.</p>
+  <p>Poi metti quel file nella cartella <b>"Lupus senza internet"</b>, accanto ad "AVVIA LUPUS", e la copia senza internet parla con la voce vera.</p>
+  <button id="go">Scarica la voce del gufo</button>
+  <div id="stato"></div>
+</div>
+<script>
+const stato = document.getElementById('stato'), go = document.getElementById('go');
+const b64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(blob); });
+go.onclick = async () => {
+  go.disabled = true;
+  try {
+    if (!('caches' in window)) throw new Error('questo browser non ha frasi salvate');
+    const cache = await caches.open('gufo-voce-v1');
+    const keys = await cache.keys();
+    if (!keys.length) { stato.textContent = 'Non ci sono frasi salvate su questo computer. Apri il gioco con la voce di ElevenLabs e fai una partita, poi torna qui.'; go.disabled = false; return; }
+    const frasi = [], viste = new Set();
+    let n = 0;
+    for (const req of keys) {
+      n++; stato.textContent = 'Preparo le frasi… ' + n + ' di ' + keys.length;
+      const parti = new URL(req.url).pathname.split('/');
+      const testo = decodeURIComponent(parti[parti.length - 1] || '');
+      if (!testo || viste.has(testo)) continue;
+      const res = await cache.match(req); if (!res) continue;
+      frasi.push({ t: testo, a: await b64(await res.blob()) }); viste.add(testo);
+    }
+    const file = new Blob([JSON.stringify({ v: 1, creato: new Date().toISOString(), frasi })], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = 'voce-gufo.json'; document.body.appendChild(a); a.click();
+    stato.textContent = 'Fatto: ' + frasi.length + ' frasi del gufo nel file voce-gufo.json (lo trovi nei Download).';
+  } catch (e) { stato.textContent = 'Non è andata: ' + e.message; }
+  go.disabled = false;
+};
+</script>
+</body>
+</html>
