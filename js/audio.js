@@ -25,8 +25,8 @@ window.AUDIO = (() => {
     musicGain.gain.cancelScheduledValues(t);
     const dip = Date.now() < dipUntil;
     const base = night ? Math.max(musicVol, 0.18 + nightVol * 0.5) : musicVol;
-    musicGain.gain.setTargetAtTime(dip ? 0.02 : on ? (night ? base * 0.35 : musicVol * 0.25) : base, t, 0.3);
-    if (coverGain) { coverGain.gain.cancelScheduledValues(t); coverGain.gain.setTargetAtTime(!night || dip ? 0 : (on ? nightVol * 0.3 : nightVol), t, 0.4); }
+    musicGain.gain.setTargetAtTime(dip ? 0.02 : on ? (night ? base * 0.08 : musicVol * 0.25) : base, t, on ? 0.12 : 0.5);
+    if (coverGain) { coverGain.gain.cancelScheduledValues(t); coverGain.gain.setTargetAtTime(!night || dip ? 0 : (on ? nightVol * 0.04 : nightVol), t, on ? 0.12 : 0.6); }
   }
   // fuoco che scoppietta + vento: rumore "pieno", copre bene fruscii e passi
   function startCover() {
@@ -53,6 +53,20 @@ window.AUDIO = (() => {
   function nightDip(ms) { dipUntil = Date.now() + ms; duck(speakingCount > 0); setTimeout(() => duck(speakingCount > 0), ms + 50); }
   function setNightVol(v) { nightVol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('lupus-night-vol', String(nightVol)); } catch (e) {} duck(speakingCount > 0); }
   function getNightVol() { return nightVol; }
+  let voiceIn = null;
+  function boost(a) { // passa la voce del gufo da un amplificatore con compressore: più forte, senza gracchiare
+    if (!ctx || ctx.state !== 'running') return; // se l'audio del gioco non è ancora partito, la voce esce normale
+    try {
+      if (!voiceIn) {
+        voiceIn = ctx.createGain(); voiceIn.gain.value = 2.2;
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2;
+        const out = ctx.createGain(); out.gain.value = 1.1;
+        voiceIn.connect(comp); comp.connect(out); out.connect(master);
+      }
+      ctx.createMediaElementSource(a).connect(voiceIn);
+    } catch (e) {}
+  }
   function setMusicQuiet(q) { musicVol = q ? 0.05 : 0.18; duck(speakingCount > 0); }
 
   // ---------- VOCE ----------
@@ -140,7 +154,7 @@ window.AUDIO = (() => {
     speakingCount++; duck(true);
     let done = false;
     const fin = () => { if (done) return; done = true; if (current && current.a === a) current = null; speakingCount = Math.max(0, speakingCount - 1); if (!speakingCount) duck(false); onEnd && onEnd(); };
-    const a = new Audio();
+    const a = new Audio(); boost(a);
     current = { a, fin };
     try {
       const blob = await ttsBlob(text);
@@ -164,7 +178,7 @@ window.AUDIO = (() => {
   async function testVoice() {
     el.failed = false;
     const b = await ttsBlob('Buonasera, miei cari amici. Il villaggio vi aspetta.');
-    const a = new Audio(URL.createObjectURL(b)); await a.play(); return true;
+    const a = new Audio(URL.createObjectURL(b)); boost(a); await a.play(); return true;
   }
   function stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); if (current) { try { current.a.pause(); } catch (e) {} current.fin(); } }
   function pauseSpeech(p) { paused = p; if (p) stopSpeech(); }
