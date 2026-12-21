@@ -104,7 +104,7 @@ function render() {
   else if (s.gvote) h = voteScreen(s, s.gvote.options, s.gvote.mine, 'gvote', 'Fantasma, chi voti?', 'Sei morto, ma il tuo voto conta ancora. Non parlare!', 'VOTO DEI FANTASMI', '#5A6AA8', '#fff');
   else if (!m.alive && ph !== 'reveal') h = `${top(phaseTitle(s), 'SEI FUORI', '#555', '#fff')}<div class="center"><img src="img/casa-distrutta-dipinta.webp" style="height:150px" alt=""><h2>Sei fuori dal gioco</h2><p class="note">La tua casa è bruciata. ${s.rules && s.rules.ghostVote ? 'Da adesso non puoi più parlare. Però sei un fantasma: quando te lo dice il gufo, voti anche tu dal telefono, in silenzio.' : 'Da adesso non puoi più parlare né votare: goditi lo spettacolo, senza fare facce!'}</p></div>`;
   else if (ph === 'reveal') {
-    h = `${top('LA TUA CARTA', 'SEGRETA')}<p class="note" style="text-align:center">Tocca la carta per girarla, senza farti vedere.</p>${cardHtml(m.role, flipped)}
+    h = `${top('LA TUA CARTA', 'SEGRETA')}<p class="note" style="text-align:center">${m.seen ? 'Puoi toccare la carta per rivederla.' : flipped ? 'Quando hai letto, premi <b>«Ho visto, nascondi»</b>.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml(m.role, flipped)}
       <div class="bottom"><button class="btn ${m.seen ? 'green' : ''}" id="seen" ${flipped && !m.seen ? '' : 'disabled'}>${m.seen ? '✓ Fatto, aspetta gli altri' : 'Ho visto, nascondi'}</button></div>`;
   }
   else if (s.wolf) {
@@ -200,7 +200,7 @@ function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
 }
 function bind() {
   document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel; render(); });
-  const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { flipped = !flipped; render(); };
+  const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { const seenOk = st.me && st.me.seen; if (flipped && !seenOk) return; flipped = !flipped; render(); };
   else if (f) f.onclick = () => { peek = !peek; render(); };
   const seen = $('seen'); if (seen) seen.onclick = () => { send({ t: 'seen' }); flipped = false; };
   document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => { wsel = b.dataset.wolf; render(); });
