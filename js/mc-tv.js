@@ -179,7 +179,7 @@ function goto(phase) { FLOW++; S.phase = phase; S.timer = null; S.countdown = 0;
 
 // ---------------- FASI ----------------
 const PH = {};
-PH.lobby = async () => { AUDIO.startMusic('notte'); };
+PH.lobby = async () => { AUDIO.setNight(false); AUDIO.startMusic('notte'); };
 
 // quanti lupi e ruoli speciali: automatici (tabella) oppure scelti a mano nelle impostazioni
 function rolePlan(n, st = S.settings) {
@@ -229,6 +229,7 @@ PH.reveal = async fid => {
 };
 
 PH.n_inizio = async fid => {
+  AUDIO.setNight(true); // notte: sottofondo forte
   S.night++; S.nd = { wolfPicks: {}, chat: [], seerTarget: null, seerResult: null, guardTarget: null, mediumOk: false, senza: {}, wolfDone: {}, assalto: {}, assaltoGo: false };
   AUDIO.startMusic('notte'); AUDIO.sfx('gufo');
   await say('notte'); if (!live(fid)) return;
@@ -245,6 +246,7 @@ function howlNight() {
   h.done = true; h.told = false; h.n = ring.length; h.w = wolves.length;
   // nella partita di prova coi giocatori finti, ulula anche il tuo telefono, così lo senti
   const who = S.settings.test ? [...new Set([...ring, ...S.players.filter(p => !p.bot)])] : ring;
+  AUDIO.nightDip(3500); // il sottofondo si abbassa: il corvo deve sentirsi
   who.forEach(p => { const c = connOf.get(p.id); if (c) net.send(c, { t: 'howl' }); });
   return true;
 }
@@ -301,6 +303,7 @@ PH.n_guardia = async fid => { if (await roleStep(fid, 'guardia', 'guardia', 20, 
 PH.n_medium = async fid => { if (await roleStep(fid, 'medium', 'medium', 15, () => S.nd.mediumOk)) stacco('alba'); };
 
 PH.alba = async fid => {
+  AUDIO.setNight(false);
   AUDIO.startMusic('giorno'); AUDIO.sfx('campana');
   // chi muore stanotte
   const w = wolvesAlive(), picks = w.map(x => S.nd.wolfPicks[x.id]).filter(Boolean);
@@ -673,6 +676,7 @@ function checkWin() {
   return false;
 }
 PH.fine = async fid => {
+  AUDIO.setNight(false);
   AUDIO.setMusicQuiet(false);
   if (S.winner === 'criceto') { AUDIO.startMusic('giorno'); AUDIO.sfx('festa'); await say('vinceCriceto'); }
   else if (S.winner === 'lupi') { AUDIO.startMusic('notte'); AUDIO.sfx('lupiVincono'); await say('vinconoLupi'); }
@@ -1296,7 +1300,7 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? false; $('sGuardSelf').checked = !!s.guardSelf; $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; $('mUlulato').checked = s.mcUlulato ?? true; mcUi();
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? false; $('sGuardSelf').checked = !!s.guardSelf; $('sNightVol').value = Math.round(AUDIO.getNightVol() * 100); $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots; $('sModeM').checked = s.mode === 'mancave'; $('sModeC').checked = s.mode !== 'mancave'; $('mSindaco').checked = !!s.mcSindaco; $('mSoffiata').checked = !!s.mcSoffiata; $('mSenza').checked = !!s.mcSenza; $('mCassaforte').checked = !!s.mcCassaforte; $('mScudo').checked = !!s.mcScudo; $('mUlulato').checked = s.mcUlulato ?? true; mcUi();
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
@@ -1343,3 +1347,6 @@ render();
 goto(S.phase);
 window.__S = () => S; window.__act = (pid, m) => act(pid, m); window.__render = () => { render(); renderBadges(); }; // per le prove
 })();
+
+// volume della notte: si sente subito mentre lo sposti
+document.getElementById('sNightVol').addEventListener('input', e => { AUDIO.init(); AUDIO.setNightVol(e.target.value / 100); AUDIO.setNight(true); clearTimeout(window.__nvT); window.__nvT = setTimeout(() => { const ph = window.__S ? String(window.__S().phase) : ''; if (!ph.startsWith('n_')) AUDIO.setNight(false); }, 2500); });

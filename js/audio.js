@@ -3,6 +3,9 @@
 // Effetti e musica sono sintetizzati dal browser: nessun file, nessun costo.
 window.AUDIO = (() => {
   let ctx = null, master, musicGain, sfxGain, music = null, muted = false, musicVol = 0.18;
+  // NOTTE FORTE: musica più alta + fuoco e vento, per coprire il rumore di chi si toglie la benda
+  let coverGain = null, cover = null, night = false, dipUntil = 0;
+  let nightVol = (() => { try { const v = parseFloat(localStorage.getItem('lupus-night-vol')); return isNaN(v) ? 0.8 : Math.max(0, Math.min(1, v)); } catch (e) { return 0.8; } })();
   let speakingCount = 0, paused = false;
   const queue = [];
 
@@ -12,14 +15,44 @@ window.AUDIO = (() => {
     master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
     musicGain = ctx.createGain(); musicGain.gain.value = musicVol; musicGain.connect(master);
     sfxGain = ctx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(master);
+    coverGain = ctx.createGain(); coverGain.gain.value = 0; coverGain.connect(master);
+    if (night) startCover();
   }
 
   function duck(on) {
     if (!ctx) return;
     const t = ctx.currentTime;
     musicGain.gain.cancelScheduledValues(t);
-    musicGain.gain.setTargetAtTime(on ? musicVol * 0.25 : musicVol, t, 0.3);
+    const dip = Date.now() < dipUntil;
+    const base = night ? Math.max(musicVol, 0.18 + nightVol * 0.5) : musicVol;
+    musicGain.gain.setTargetAtTime(dip ? 0.02 : on ? (night ? base * 0.35 : musicVol * 0.25) : base, t, 0.3);
+    if (coverGain) { coverGain.gain.cancelScheduledValues(t); coverGain.gain.setTargetAtTime(!night || dip ? 0 : (on ? nightVol * 0.3 : nightVol), t, 0.4); }
   }
+  // fuoco che scoppietta + vento: rumore "pieno", copre bene fruscii e passi
+  function startCover() {
+    if (!ctx || cover) return;
+    const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let last = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } // rumore "marrone"
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+    const wind = ctx.createGain(); wind.gain.value = 0.7;
+    const lfo = ctx.createOscillator(), lfoG = ctx.createGain(); lfo.frequency.value = 0.09; lfoG.gain.value = 0.3; lfo.connect(lfoG); lfoG.connect(wind.gain);
+    src.connect(lp); lp.connect(wind); wind.connect(coverGain); src.start(); lfo.start();
+    const white = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate), wd = white.getChannelData(0); for (let i = 0; i < wd.length; i++) wd[i] = Math.random() * 2 - 1;
+    const crackle = setInterval(() => { // scoppiettii del falò
+      if (paused || Math.random() > 0.45) return;
+      const s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+      s.buffer = white; hp.type = 'highpass'; hp.frequency.value = 1200 + Math.random() * 2500;
+      g.gain.setValueAtTime(0.25 + Math.random() * 0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.03 + Math.random() * 0.05);
+      s.connect(hp); hp.connect(g); g.connect(coverGain); s.start(t); s.stop(t + 0.1);
+    }, 110);
+    cover = { src, lfo, crackle };
+  }
+  function stopCover() { if (!cover) return; try { cover.src.stop(); cover.lfo.stop(); } catch (e) {} clearInterval(cover.crackle); cover = null; }
+  function setNight(on) { night = !!on; if (on) startCover(); duck(speakingCount > 0); if (!on) setTimeout(() => { if (!night) stopCover(); }, 1500); }
+  function nightDip(ms) { dipUntil = Date.now() + ms; duck(speakingCount > 0); setTimeout(() => duck(speakingCount > 0), ms + 50); }
+  function setNightVol(v) { nightVol = Math.max(0, Math.min(1, v)); try { localStorage.setItem('lupus-night-vol', String(nightVol)); } catch (e) {} duck(speakingCount > 0); }
+  function getNightVol() { return nightVol; }
   function setMusicQuiet(q) { musicVol = q ? 0.05 : 0.18; duck(speakingCount > 0); }
 
   // ---------- VOCE ----------
@@ -206,5 +239,5 @@ window.AUDIO = (() => {
   function setPaused(p) { paused = p; pauseSpeech(p); if (ctx) p ? ctx.suspend() : ctx.resume(); }
   function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.9; if (muted) stopSpeech(); return muted; }
 
-  return { init, speak, prepare, testVoice, voiceSettings: el, stopSpeech, sfx, startMusic, stopMusic, setPaused, toggleMute, setMusicQuiet };
+  return { init, speak, prepare, testVoice, voiceSettings: el, stopSpeech, sfx, startMusic, stopMusic, setPaused, toggleMute, setMusicQuiet, setNight, nightDip, setNightVol, getNightVol };
 })();
