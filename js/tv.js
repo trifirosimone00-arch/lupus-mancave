@@ -775,7 +775,7 @@ function houseState(id) {
   if (S.phase === 'rules') { const b = S.rulesSlide && S.rulesSlide.badges && S.rulesSlide.badges[id]; return { badge: b || null, hot: !!(b && b[3]), spot: false, dim: false }; }
   const p = P(id), dd = S.dd, ph = S.phase;
   let badge = null, hot = false, spot = false, dim = false;
-  if (ph === 'alba' && (S.brinda || []).includes(id)) badge = ['🍺 BEVE', '#6CCB8E', '#0B2417'];
+  if (ph === 'alba' && (S.brinda || []).includes(id)) badge = ['BEVE', '#6CCB8E', '#0B2417', false, null, 'img/boccale-oste.webp'];
   if (ph === 'reveal' && p.seen) badge = ['✓ ha visto', 'rgba(20,16,10,.85)', '#F4E9C8'];
   if (dd) {
     if (ph === 'd_turni' && dd.ghostVoting && !p.alive) badge = dd.gvotes[id] ? ['✓ ha votato', 'rgba(20,16,10,.85)', '#F4E9C8'] : ['il fantasma vota…', 'rgba(20,16,10,.85)', '#B9C2E8'];
@@ -850,7 +850,7 @@ function renderBadges() {
     const head = (st.badge[4] ? st.badge[4] + ' · ' : '') + (isVote ? parts[0] : st.badge[0]), names = isVote ? parts.slice(1).join(' · ') : '';
     // le "nuvolette" coi nomi vanno su più righe se sono tanti, e hanno la punta verso la casa
     const lines = names ? wrapNames(names, 22) : [];
-    const w = Math.max(head.length * fs * 0.6, ...lines.map(l => l.length * 15 * 0.56)) + 26;
+    const w = Math.max(head.length * fs * 0.6, ...lines.map(l => l.length * 15 * 0.56)) + 26 + (st.badge[5] ? 40 : 0);
     const hgt = 30 + lines.length * 19;
     const cx = Math.max(w / 2 + 6, Math.min(1274 - w / 2, x));
     items.push({ x: cx, hx: x, w, hgt, top: Math.round(y - 175 * s - 22 - lines.length * 19), fs, b: st.badge, head, lines });
@@ -862,7 +862,7 @@ function renderBadges() {
     while (guard++ < 5 && placed.some(q => Math.abs(q.x - it.x) < (q.w + it.w) / 2 + 4 && it.top < q.top + q.hgt + 4 && q.top < it.top + it.hgt + 4)) it.top -= 30;
     placed.push(it);
   });
-  const h = placed.map(it => `<span class="badge${it.lines.length ? ' vote' : ''}" style="left:${Math.round(it.x)}px;top:${it.top}px;background:${it.b[1]};color:${it.b[2]};font-size:${it.fs}px;--tail:${Math.round(it.hx - it.x)}px;--bg:${it.b[1]}">${esc(it.head)}${it.lines.map(l => `<small>${esc(l)}</small>`).join('')}</span>`).join('');
+  const h = placed.map(it => `<span class="badge${it.lines.length ? ' vote' : ''}${it.b[5] ? ' beve' : ''}" style="left:${Math.round(it.x)}px;top:${it.top}px;background:${it.b[1]};color:${it.b[2]};font-size:${it.fs}px;--tail:${Math.round(it.hx - it.x)}px;--bg:${it.b[1]}">${it.b[5] ? `<img src="${it.b[5]}" alt="">` : ''}${esc(it.head)}${it.lines.map(l => `<small>${esc(l)}</small>`).join('')}</span>`).join('');
   if ($('badges').innerHTML !== h) $('badges').innerHTML = h;
 }
 function renderChars() {
