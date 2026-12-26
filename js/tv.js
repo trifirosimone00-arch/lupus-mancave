@@ -80,6 +80,7 @@ function act(pid, m) {
     case 'ostePick': if (S.phase === 'n_oste' && p.alive && p.role === 'oste' && !p.osteNew && !nd.osteTargets && Array.isArray(m.targets)) {
       const ok = ostePool(pid).map(x => x.id), t = [...new Set(m.targets)].filter(id => ok.includes(id)).slice(0, osteMax());
       if (t.length) { nd.osteTargets = t; nd.osteBy = pid; changed(); wake(); } } break;
+    case 'bevuto': if (S.phase === 'alba' && (S.brinda || []).includes(pid) && !nd.bevuto[pid]) { nd.bevuto[pid] = true; changed(); wake(); } break;
     case 'osteSeen': if (p.osteNew) { p.osteNew = false; changed(); } break;
     case 'seerPick': if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && p.id === (roleAlive('veggente') || {}).id && !nd.seerTarget && validTarget(m.target, x => x.id !== pid)) { nd.seerTarget = m.target; nd.seerResult = P(m.target).role === 'lupo'; changed(); wake(); } break;
     case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => guardOk(x, pid))) { nd.guardTarget = m.target; changed(); wake(); } break;
@@ -269,6 +270,12 @@ function passaOste() {
   const c = alive().filter(p => p.role === 'contadino'); if (!c.length) return;
   const h = rnd(c); h.role = 'oste'; h.osteNew = !h.bot; S.oste.keepers.push(h.id); changed();
 }
+// il telefono di questo giocatore non risponde più (chiuso, spento o senza rete)
+function telSparito(id) {
+  if (P(id).bot) return false;
+  const c = connOf.get(id), st = c && c.peerConnection ? c.peerConnection.iceConnectionState : '';
+  return !c || P(id).connected === false || ['disconnected', 'failed', 'closed'].includes(st);
+}
 async function bevuta(fid) {
   const nd = S.nd; if (!S.oste || nd.osteLogged) return;
   let to = nd.osteTargets, by = nd.osteBy;
@@ -277,12 +284,17 @@ async function bevuta(fid) {
     to = shuffle(o).slice(0, osteMax()).map(x => x.id); by = 'gufo';
   }
   nd.osteLogged = true; S.oste.last = to; to.forEach(id => S.oste.log.push({ by, to: id, night: S.night }));
-  S.brinda = to; changed(); AUDIO.sfx('tamburo');
+  nd.bevuto = {}; S.brinda = to; changed(); AUDIO.sfx('tamburo');
+  to.filter(id => P(id).bot).forEach(id => botLater(fid, 2000 + Math.random() * 2500, () => act(id, { t: 'bevuto' })));
   const vivi = to.filter(id => P(id).alive), morti = to.filter(id => !P(id).alive);
   if (vivi.length === 1) await say('osteOffre', { nome: name(vivi[0]) }); else if (vivi.length) await say('osteOffreTanti', { lista: listNames(vivi) });
   for (const id of morti) { if (!live(fid)) return; await say('osteUltimo', { nome: name(id) }); }
-  if (live(fid)) await sleep(3000);
-  if (S.brinda) { S.brinda = null; changed(); }
+  if (!live(fid)) return;
+  // si va avanti solo quando chi deve bere preme «Ho bevuto» (un telefono scollegato non blocca, e «Avanti» salta l'attesa)
+  const giro = setInterval(wake, 1000); // ricontrolla: serve se un telefono si scollega mentre si aspetta
+  const r = await waitFor(0, () => to.every(id => nd.bevuto[id] || telSparito(id)), { graceMs: 900 });
+  clearInterval(giro); if (r === 'abort') return;
+  S.brinda = null; changed();
 }
 // tabella di fine partita: chi offriva, quante volte e a chi
 function osteTable() {
@@ -639,6 +651,7 @@ function viewFor(p) {
   if (p.role === 'massone') v.me.mates = S.players.filter(x => x.role === 'massone' && x.id !== p.id).map(x => x.name);
   if (S.phase === 'n_mitomane' && p.alive && p.wasMito && (!p.mitoDone || nd.mitoTarget)) v.mito = { options: al.filter(x => x.id !== p.id), target: nd.mitoTarget, targetName: nd.mitoTarget ? name(nd.mitoTarget) : null, result: nd.mitoResult || null };
   if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta') v.civetta = { options: al.filter(x => x.id !== p.id), target: nd.owlTarget, targetName: nd.owlTarget ? name(nd.owlTarget) : null };
+  if (S.phase === 'alba' && (S.brinda || []).includes(p.id)) v.beve = { done: !!(nd.bevuto && nd.bevuto[p.id]), ultimo: !p.alive };
   if (p.osteNew && p.alive) v.osteNew = true;
   if (S.phase === 'n_oste' && p.alive && p.role === 'oste' && !p.osteNew) {
     const pool = ostePool(p.id).map(x => x.id), no = S.oste.last.filter(id => P(id).alive && id !== p.id && !pool.includes(id));
@@ -775,7 +788,7 @@ function houseState(id) {
   if (S.phase === 'rules') { const b = S.rulesSlide && S.rulesSlide.badges && S.rulesSlide.badges[id]; return { badge: b || null, hot: !!(b && b[3]), spot: false, dim: false }; }
   const p = P(id), dd = S.dd, ph = S.phase;
   let badge = null, hot = false, spot = false, dim = false;
-  if (ph === 'alba' && (S.brinda || []).includes(id)) badge = ['BEVE', '#6CCB8E', '#0B2417', false, null, 'img/boccale-oste.webp'];
+  if (ph === 'alba' && (S.brinda || []).includes(id)) badge = [S.nd.bevuto && S.nd.bevuto[id] ? 'HA BEVUTO' : 'BEVE', '#6CCB8E', '#0B2417', false, null, 'img/boccale-oste.webp'];
   if (ph === 'reveal' && p.seen) badge = ['✓ ha visto', 'rgba(20,16,10,.85)', '#F4E9C8'];
   if (dd) {
     if (ph === 'd_turni' && dd.ghostVoting && !p.alive) badge = dd.gvotes[id] ? ['✓ ha votato', 'rgba(20,16,10,.85)', '#F4E9C8'] : ['il fantasma vota…', 'rgba(20,16,10,.85)', '#B9C2E8'];
@@ -913,7 +926,7 @@ function renderCenter() {
     const top = rows === 1 ? 290 : rows === 2 ? 225 : 200;
     h = `<div class="endTitle" style="top:${rows === 1 ? 150 : 110}px;color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : S.winner === 'criceto' ? 'VINCE IL CRICETO MANNARO' : 'VINCE IL VILLAGGIO'}</div><div class="cards${ot ? ' conOste' : ''}" style="top:${top}px;grid-template-columns:repeat(${cols},${cw}px)">` +
       S.players.map(p => `<div class="card" style="width:${cw}px;height:${ch}px;background:${ROLE_COL[p.role][0]};border-color:${ROLE_COL[p.role][1]};opacity:${p.alive ? 1 : .55}"><img src="${IMG[p.role]}" style="height:${ih}px" alt=""><b style="font-size:${cw < 100 ? 11 : 13}px">${ROLE_NAME[p.role]}</b><span>${esc(p.name)}</span></div>`).join('') + `</div>`;
-    if (ot) h += `<div class="osteTab${ot.rows.length > 4 ? ' tanti' : ''}" style="top:${top}px"><h3><img src="${IMG.oste}" alt="">La locanda</h3><table><tr><th>Chi offriva</th><th>Quante</th><th>A chi</th></tr>${ot.rows.map(r => `<tr class="${r.owl ? 'gufo' : ''}"><td>${r.owl ? '🦉' : '🍺'} ${esc(r.who)}</td><td>${r.n}</td><td>${esc(r.to.join(', ')) || '–'}</td></tr>`).join('')}</table>${ot.top.length ? `<p>${ot.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(ot.top.join(', '))}</b><br>${ot.max} ${ot.max === 1 ? 'sorso' : 'sorsi'}${ot.top.length > 1 ? ' a testa' : ''}</p>` : ''}</div>`;
+    if (ot) h += `<div class="osteTab${ot.rows.length > 4 ? ' tanti' : ''}" style="top:${top}px"><h3><img src="${IMG.oste}" alt="">La locanda</h3><table><tr><th>Chi offriva</th><th>Quante</th><th>A chi</th></tr>${ot.rows.map(r => `<tr class="${r.owl ? 'gufo' : ''}"><td>${r.owl ? '🦉' : '<img class="mug" src="img/boccale-oste.webp" alt="">'} ${esc(r.who)}</td><td>${r.n}</td><td>${esc(r.to.join(', ')) || '–'}</td></tr>`).join('')}</table>${ot.top.length ? `<p>${ot.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(ot.top.join(', '))}</b><br>${ot.max} ${ot.max === 1 ? 'sorso' : 'sorsi'}${ot.top.length > 1 ? ' a testa' : ''}</p>` : ''}</div>`;
   }
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
@@ -1024,8 +1037,8 @@ function rulesSlides() {
       text: ['La <b>seconda notte</b> sceglie una persona sul telefono.', 'Se è un lupo diventa lupo, se è la veggente diventa veggente.', 'Altrimenti diventa un semplice contadino.'],
       say: 'Il mitomane, la seconda notte, sceglie una persona da imitare. Se è un lupo diventa lupo, se è la veggente diventa veggente, altrimenti diventa un semplice contadino.' },
     { title: 'Oste', night: true, imgs: ['oste'], phone: ph('n_oste', { me: { role: 'oste' }, oste: { options: opts([1, 2, 3, 4, 5, 6, 7]), max: st.osteN || 1, done: null, last: null } }, { osel: ['demo2'] }),
-      text: ['Gioca <b>col villaggio</b>. Ogni notte, dalla prima, sceglie a chi <b>offrire da bere</b>' + ((st.osteN || 1) > 1 ? ', fino a ' + st.osteN + ' persone.' : '.'), 'Non può scegliere se stesso, né chi ha già bevuto la notte prima.', 'La mattina dico chi beve: un sorso di quello che avete nel bicchiere, anche acqua.', 'Se l\'Oste muore, la locanda passa <b>in segreto a un contadino</b>: lo scopre sul telefono.'],
-      say: 'L\'Oste gioca col villaggio. Ogni notte sceglie sul telefono a chi offrire da bere, e la mattina io vi dico chi beve: un sorso di quello che avete nel bicchiere, va bene anche l\'acqua. Se l\'Oste muore, la locanda passa in segreto a un contadino, che lo scopre sul telefono.' },
+      text: ['Gioca <b>col villaggio</b>. Ogni notte, dalla prima, sceglie a chi <b>offrire da bere</b>' + ((st.osteN || 1) > 1 ? ', fino a ' + st.osteN + ' persone.' : '.'), 'Non può scegliere se stesso, né chi ha già bevuto la notte prima.', 'La mattina dico chi beve: un sorso, anche d\'acqua. Poi sul telefono preme <b>«Ho bevuto»</b> e si va avanti.', 'Se l\'Oste muore, la locanda passa <b>in segreto a un contadino</b>: lo scopre sul telefono.'],
+      say: 'L\'Oste gioca col villaggio. Ogni notte sceglie sul telefono a chi offrire da bere, e la mattina io vi dico chi beve: un sorso di quello che avete nel bicchiere, va bene anche l\'acqua. Chi ha bevuto preme il tasto sul telefono, e si va avanti. Se l\'Oste muore, la locanda passa in segreto a un contadino, che lo scopre sul telefono.' },
     { title: 'Civetta', night: true, imgs: ['civetta'], phone: card('civetta'),
       text: ['Ogni notte, dalla prima, indica una persona sul telefono.', 'Il giorno dopo quella persona va <b>per forza al faccia a faccia</b>, oltre ai più votati.'],
       say: 'La civetta, ogni notte, indica una persona sul telefono. Il giorno dopo quella persona va per forza al faccia a faccia, insieme ai più votati. Questo è tutto, miei cari. Buona partita!' }

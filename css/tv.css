@@ -157,3 +157,4 @@ body.mouse #controls{opacity:1}
 .osteTab.tanti h3 img{height:36px}.osteTab.tanti table{font-size:15px}.osteTab.tanti td{padding:3px 6px}.osteTab.tanti p{font-size:16px}
 .osteTab td:first-child{white-space:nowrap}
 .badge.beve{padding:4px 14px 4px 46px;font-size:18px!important}.badge.beve img{position:absolute;left:3px;bottom:0;height:46px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.osteTab .mug{height:24px;vertical-align:-5px}

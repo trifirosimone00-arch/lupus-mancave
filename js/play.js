@@ -54,6 +54,7 @@ function onMsg(m) {
     if (actsNow(m) && !(st && actsNow(st))) showNotes = false;
     if (m.phase !== lastPhase) { sel = null; wsel = null; osel = []; lastPhase = m.phase; showNotes = false; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
     if (m.game && (!st || st.game !== m.game)) Object.keys(localStorage).filter(k => k.startsWith(KEY + '-taccuino') && k !== KEY + '-taccuino-' + m.game).forEach(k => localStorage.removeItem(k));
+    if (m.beve && !m.beve.done && !(st && st.beve) && navigator.vibrate) navigator.vibrate([200, 100, 200]);
     if (m.osteNew && !(st && st.osteNew)) flipped = false; // la carta nuova arriva sempre coperta
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
     $('pauseP').classList.toggle('hidden', !m.paused);
@@ -105,6 +106,11 @@ function render() {
       <div class="roles">${s.end.roles.map(r => `<div style="opacity:${r.alive ? 1 : .55}"><span>${esc(r.name)}</span><b style="color:${ROLE[r.role].col}">${ROLE[r.role].name}</b></div>`).join('')}</div>${osteEnd(s.end.oste)}</div>`;
   }
   else if (s.gvote) h = voteScreen(s, s.gvote.options, s.gvote.mine, 'gvote', 'Fantasma, chi voti?', 'Sei morto, ma il tuo voto conta ancora. Non parlare!', 'VOTO DEI FANTASMI', '#5A6AA8', '#fff');
+  else if (s.beve) { // l'Oste ti ha offerto da bere: il gioco aspetta «Ho bevuto»
+    showCard = false;
+    h = `${top(phaseTitle(s), "L'OSTE", '#6CCB8E', '#0B2417')}<div class="center"><img class="bigMug" src="img/boccale-oste.webp" alt=""><h1>${s.beve.done ? 'Alla salute!' : s.beve.ultimo ? 'Un ultimo sorso!' : 'Tocca a te bere!'}</h1><p class="note">${s.beve.done ? 'Fatto. Guarda la TV.' : s.beve.ultimo ? "L'Oste ti aveva offerto da bere proprio stanotte. Bevi un sorso, e poi silenzio." : "Stanotte l'Oste ha offerto da bere a te. Bevi un sorso di quello che hai nel bicchiere."}</p></div>
+      <div class="bottom">${s.beve.done ? '<button class="btn big green" disabled>✓ Ho bevuto</button>' : '<button class="btn big" id="bevuto">Ho bevuto</button>'}</div>`;
+  }
   else if (!m.alive && ph !== 'reveal') h = `${top(phaseTitle(s), 'SEI FUORI', '#555', '#fff')}<div class="center"><img src="img/casa-distrutta-dipinta.webp" style="height:150px" alt=""><h2>Sei fuori dal gioco</h2><p class="note">La tua casa è bruciata. ${s.rules && s.rules.ghostVote ? 'Da adesso non puoi più parlare. Però sei un fantasma: quando te lo dice il gufo, voti anche tu dal telefono, in silenzio.' : 'Da adesso non puoi più parlare né votare: goditi lo spettacolo, senza fare facce!'}</p></div>`;
   else if (s.osteNew) { // hai ereditato la locanda: carta nuova, coperta come a inizio partita
     showCard = false; showNotes = false;
@@ -135,7 +141,7 @@ function render() {
     osel = osel.filter(id => v.options.some(o => o.id === id));
     const nomi = osel.map(id => v.options.find(o => o.id === id).name), chi = nomi.length > 1 ? nomi.slice(0, -1).join(', ') + ' e ' + nomi[nomi.length - 1] : nomi[0];
     if (v.done) h = `${top(phaseTitle(s), 'OSTE', '#6CCB8E', '#0B2417')}<div class="center"><img src="img/oste-dipinto.webp" style="height:190px" alt=""><h2>Offri da bere a ${esc(v.done)}</h2><p class="muted">Rimetti la benda quando te lo dice il gufo.</p></div>`;
-    else h = `${top(phaseTitle(s), 'OSTE', '#6CCB8E', '#0B2417')}<h2>A chi offri da bere?</h2><p class="note">Domattina il gufo dirà a tutti chi beve, ma non chi sei.${v.max > 1 ? ' Puoi scegliere <b>fino a ' + v.max + ' persone</b>.' : ''}${v.last ? ' Non puoi scegliere ' + esc(v.last) + ': ha' + (v.lastN > 1 ? 'nno' : '') + ' già bevuto ieri.' : ''}</p><div class="list">${v.options.map(o => `<button class="opt ${osel.includes(o.id) ? 'sel' : ''}" data-ost="${esc(o.id)}"><span class="dot">${esc(o.name[0] || '?')}</span><span class="nm">${esc(o.name)}</span><small>${osel.includes(o.id) ? '🍺' : ''}</small></button>`).join('')}</div><div class="bottom"><button class="btn green" id="osteOk" ${osel.length ? '' : 'disabled'}>${osel.length ? 'Offri a ' + esc(chi) : 'Scegli un nome'}</button></div>`;
+    else h = `${top(phaseTitle(s), 'OSTE', '#6CCB8E', '#0B2417')}<h2>A chi offri da bere?</h2><p class="note">Domattina il gufo dirà a tutti chi beve, ma non chi sei.${v.max > 1 ? ' Puoi scegliere <b>fino a ' + v.max + ' persone</b>.' : ''}${v.last ? ' Non puoi scegliere ' + esc(v.last) + ': ha' + (v.lastN > 1 ? 'nno' : '') + ' già bevuto ieri.' : ''}</p><div class="list">${v.options.map(o => `<button class="opt ${osel.includes(o.id) ? 'sel' : ''}" data-ost="${esc(o.id)}"><span class="dot">${esc(o.name[0] || '?')}</span><span class="nm">${esc(o.name)}</span><small>${osel.includes(o.id) ? '<img class="mug" src="img/boccale-oste.webp" alt="">' : ''}</small></button>`).join('')}</div><div class="bottom"><button class="btn green" id="osteOk" ${osel.length ? '' : 'disabled'}>${osel.length ? 'Offri a ' + esc(chi) : 'Scegli un nome'}</button></div>`;
   }
   else if (s.civetta) {
     const v = s.civetta;
@@ -196,7 +202,8 @@ function render() {
   }
   else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
 
-  if (showNotes && (!ph.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.oste || s.mito || s.wolf)) h += notesPanel(s); else if (!showCard) h += notesFab(s);
+  if (s.beve) showNotes = false;
+  if (showNotes && (!ph.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.oste || s.mito || s.wolf)) h += notesPanel(s); else if (!showCard && !s.beve) h += notesFab(s);
   if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard"><p class="note" style="text-align:center;margin:4px 0">${peek ? 'Tocca di nuovo per coprirla.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml(m.role, peek)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
   // conserva il testo che stai scrivendo e lo scroll della chat
   const inp = $('msg'); if (inp) chatDraft = inp.value;
@@ -211,7 +218,7 @@ function render() {
 // fine partita: chi ha offerto da bere, quante volte e a chi
 function osteEnd(o) {
   if (!o) return '';
-  return `<h2 class="locT">La locanda</h2><div class="roles loc">${o.rows.map(r => `<div><span>${r.owl ? '🦉' : '🍺'} ${esc(r.who)}<small>${r.to.length ? 'a ' + esc(r.to.join(', ')) : 'non ha offerto a nessuno'}</small></span><b>${r.n}</b></div>`).join('')}</div>${o.top.length ? `<p class="note">${o.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(o.top.join(', '))}</b>, ${o.max} ${o.max === 1 ? 'sorso' : 'sorsi'}${o.top.length > 1 ? ' a testa' : ''}</p>` : ''}`;
+  return `<h2 class="locT">La locanda</h2><div class="roles loc">${o.rows.map(r => `<div><span>${r.owl ? '🦉' : '<img class="mug" src="img/boccale-oste.webp" alt="">'} ${esc(r.who)}<small>${r.to.length ? 'a ' + esc(r.to.join(', ')) : 'non ha offerto a nessuno'}</small></span><b>${r.n}</b></div>`).join('')}</div>${o.top.length ? `<p class="note">${o.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(o.top.join(', '))}</b>, ${o.max} ${o.max === 1 ? 'sorso' : 'sorsi'}${o.top.length > 1 ? ' a testa' : ''}</p>` : ''}`;
 }
 function cardLink() { return st && st.me && st.me.alive && st.me.role ? `<div class="bottom"><button class="linkbtn" id="showCard">Rivedi la mia carta</button></div>` : ''; }
 function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
@@ -232,6 +239,7 @@ function bind() {
   const mo = $('mitoOk'); if (mo) mo.onclick = () => { if (sel) send({ t: 'mitoPick', target: sel }); };
   const os = $('osteOk'); if (os) os.onclick = () => { if (osel.length) send({ t: 'ostePick', targets: osel }); };
   document.querySelectorAll('[data-ost]').forEach(b => b.onclick = () => { const id = b.dataset.ost, mx = st.oste.max; osel = osel.includes(id) ? osel.filter(x => x !== id) : mx === 1 ? [id] : osel.length < mx ? [...osel, id] : osel; render(); });
+  const bv = $('bevuto'); if (bv) bv.onclick = () => send({ t: 'bevuto' });
   const osn = $('osteSeen'); if (osn) osn.onclick = () => { send({ t: 'osteSeen' }); flipped = false; };
   const oo = $('owlOk'); if (oo) oo.onclick = () => { if (sel) send({ t: 'owlPick', target: sel }); };
   const mok = $('mok'); if (mok) mok.onclick = () => { mok.disabled = true; mok.classList.add('green'); mok.textContent = '✓ Fatto: rimetti la benda'; send({ t: 'mediumOk' }); };
@@ -255,7 +263,7 @@ function bind() {
 ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 // ogni tasto fa vedere subito che l'hai premuto: si schiaccia, vibra un attimo e, se manda una scelta, diventa verde con la spunta
-const SEND_BTNS = ['seen', 'osteSeen', 'osteOk', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
+const SEND_BTNS = ['seen', 'bevuto', 'osteSeen', 'osteOk', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
 // nuvoletta del taccuino: tocco = apre, trascini = la sposti dove vuoi (il telefono si ricorda il posto)
 const FAB = { active: false, pending: false, key: 'lupus-notes-fab-pos' };
 function fabPlace(nf, x, y) {

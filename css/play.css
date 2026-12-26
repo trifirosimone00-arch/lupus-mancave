@@ -110,3 +110,6 @@ button.tap{transform:scale(.95);filter:brightness(1.2)}
 .locT{margin:18px 0 6px;color:#6CCB8E}
 .roles.loc div{background:rgba(108,203,142,.12);text-align:left}
 .roles.loc small{display:block;font-size:14px;opacity:.8}
+.mug{height:26px;vertical-align:-6px}
+.bigMug{height:230px;filter:drop-shadow(0 0 34px rgba(255,180,90,.55));animation:mug 2.4s ease-in-out infinite}
+@keyframes mug{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
