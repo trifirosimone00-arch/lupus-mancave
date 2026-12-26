@@ -4,11 +4,11 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rnd = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const IMG = { indemoniato: 'img/indemoniato-dipinto.webp', massone: 'img/massone-dipinto.webp', criceto: 'img/criceto-dipinto.webp', mitomane: 'img/mitomane-dipinto.webp', civetta: 'img/civetta-dipinto.webp', lupo: 'img/lupo-dipinto.webp', veggente: 'img/veggente-dipinto.webp', guardia: 'img/guardia-dipinto.webp', medium: 'img/medium-dipinto.webp', contadino: 'img/contadino.webp' };
-const ROLE_NAME = { indemoniato: 'INDEMONIATO', massone: 'MASSONE', criceto: 'CRICETO MANNARO', mitomane: 'MITOMANE', civetta: 'CIVETTA', lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
-const ROLE_COL = { indemoniato: ['#2E0F12', '#C8202A'], massone: ['#2B2414', '#D9B45B'], criceto: ['#3A2810', '#F29A3A'], mitomane: ['#2A1838', '#E07BD0'], civetta: ['#14263A', '#9FC9F0'], lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
+const IMG = { oste: 'img/oste-dipinto.webp', indemoniato: 'img/indemoniato-dipinto.webp', massone: 'img/massone-dipinto.webp', criceto: 'img/criceto-dipinto.webp', mitomane: 'img/mitomane-dipinto.webp', civetta: 'img/civetta-dipinto.webp', lupo: 'img/lupo-dipinto.webp', veggente: 'img/veggente-dipinto.webp', guardia: 'img/guardia-dipinto.webp', medium: 'img/medium-dipinto.webp', contadino: 'img/contadino.webp' };
+const ROLE_NAME = { oste: 'OSTE', indemoniato: 'INDEMONIATO', massone: 'MASSONE', criceto: 'CRICETO MANNARO', mitomane: 'MITOMANE', civetta: 'CIVETTA', lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
+const ROLE_COL = { oste: ['#123524', '#6CCB8E'], indemoniato: ['#2E0F12', '#C8202A'], massone: ['#2B2414', '#D9B45B'], criceto: ['#3A2810', '#F29A3A'], mitomane: ['#2A1838', '#E07BD0'], civetta: ['#14263A', '#9FC9F0'], lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
 const BOT_NAMES = ['Bruno', 'Carla', 'Dario', 'Elisa', 'Franco', 'Greta', 'Ivo', 'Lina', 'Mauro', 'Nina', 'Otto', 'Paola', 'Rino', 'Tea', 'Ugo'];
-const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, v: 2, lateGuard: false, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
+const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, optOste: false, osteN: 1, v: 2, lateGuard: false, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
 const SAVE_KEY = 'lupus-mancave-host-v1';
 
 // ---------------- STATO ----------------
@@ -77,6 +77,10 @@ function act(pid, m) {
       const t = P(m.target); nd.mitoTarget = m.target; p.mitoDone = true;
       p.role = t.role === 'lupo' ? 'lupo' : t.role === 'veggente' ? 'veggente' : 'contadino'; nd.mitoResult = p.role; changed(); wake(); } break;
     case 'owlPick': if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta' && !nd.owlTarget && validTarget(m.target, x => x.id !== pid)) { nd.owlTarget = m.target; changed(); wake(); } break;
+    case 'ostePick': if (S.phase === 'n_oste' && p.alive && p.role === 'oste' && !p.osteNew && !nd.osteTargets && Array.isArray(m.targets)) {
+      const ok = ostePool(pid).map(x => x.id), t = [...new Set(m.targets)].filter(id => ok.includes(id)).slice(0, osteMax());
+      if (t.length) { nd.osteTargets = t; nd.osteBy = pid; changed(); wake(); } } break;
+    case 'osteSeen': if (p.osteNew) { p.osteNew = false; changed(); } break;
     case 'seerPick': if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && p.id === (roleAlive('veggente') || {}).id && !nd.seerTarget && validTarget(m.target, x => x.id !== pid)) { nd.seerTarget = m.target; nd.seerResult = P(m.target).role === 'lupo'; changed(); wake(); } break;
     case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => guardOk(x, pid))) { nd.guardTarget = m.target; changed(); wake(); } break;
     case 'mediumOk': if (S.phase === 'n_medium' && p.role === 'medium') { nd.mediumOk = true; wake(); } break;
@@ -169,7 +173,7 @@ function rolePlan(n, st = S.settings) {
   return addOptional(r, n, st, wolves !== st.mWolves ? `Con ${n} giocatori i lupi possono essere al massimo ${maxW}: ne metto ${wolves}.` : '');
 }
 // personaggi opzionali (dal gioco vero): prendono il posto di contadini, ne resta sempre almeno uno
-const OPTIONAL = [['optIndemoniato', ['indemoniato']], ['optMassoni', ['massone', 'massone']], ['optCivetta', ['civetta']], ['optMitomane', ['mitomane']], ['optCriceto', ['criceto']]];
+const OPTIONAL = [['optIndemoniato', ['indemoniato']], ['optMassoni', ['massone', 'massone']], ['optCivetta', ['civetta']], ['optMitomane', ['mitomane']], ['optCriceto', ['criceto']], ['optOste', ['oste']]];
 function addOptional(r, n, st, note) {
   const skipped = [];
   OPTIONAL.forEach(([k, roles]) => { if (!st[k]) return; if (r.length + roles.length <= n - 1) r.push(...roles); else skipped.push(roles[0]); });
@@ -181,7 +185,8 @@ function assignRoles() {
   const roles = rolePlan(n).roles;
   while (roles.length < n) roles.push('contadino');
   const sh = shuffle(roles);
-  S.players.forEach((p, i) => { p.role = sh[i]; p.alive = true; p.seen = !!p.bot; p.wasMito = p.role === 'mitomane'; p.mitoDone = false; });
+  S.players.forEach((p, i) => { p.role = sh[i]; p.alive = true; p.seen = !!p.bot; p.wasMito = p.role === 'mitomane'; p.mitoDone = false; p.osteNew = false; });
+  S.oste = hasRole('oste') ? { keepers: [roleAlive('oste').id], log: [], last: [] } : null;
   S.hadMitomane = S.players.some(p => p.wasMito); S.owlPick = null;
   S.night = 0; S.day = 0; S.lastGuard = null; S.lastOut = null; S.winner = null; S.deadTonight = null;
 }
@@ -195,9 +200,12 @@ PH.reveal = async fid => {
 
 PH.n_inizio = async fid => {
   AUDIO.setNight(true); // notte: sottofondo forte
+  S.brinda = null;
   S.night++; S.nd = { wolfPicks: {}, chat: [], seerTarget: null, seerResult: null, guardTarget: null, mediumOk: false };
   AUDIO.startMusic('notte'); AUDIO.sfx('gufo');
   await say('notte'); if (!live(fid)) return;
+  // con l'Oste in gioco, ogni notte dalla seconda guardano tutti il telefono: chi ha ereditato la locanda lo scopre senza farsi notare
+  if (S.oste && S.night > 1) { await say('osteTelefono'); if (!live(fid)) return; await sleep(6000); if (!live(fid)) return; }
   await sleep(2500); if (live(fid)) goto(next('n_inizio'));
 };
 
@@ -210,13 +218,13 @@ PH.n_lupi = async fid => {
   if (!live(fid)) return;
   await say('lupiFine'); if (live(fid)) stacco(next('n_lupi'));
 };
-const NIGHT_ORDER = ['n_mitomane', 'n_lupi', 'n_veggente', 'n_civetta', 'n_guardia', 'n_medium', 'alba'];
+const NIGHT_ORDER = ['n_mitomane', 'n_lupi', 'n_veggente', 'n_civetta', 'n_guardia', 'n_medium', 'n_oste', 'alba'];
 function next(ph) {
   let i = NIGHT_ORDER.indexOf(ph) + 1;
   while (i < NIGHT_ORDER.length - 1) {
-    const r = { n_mitomane: 'mitomane', n_lupi: 'lupo', n_veggente: 'veggente', n_civetta: 'civetta', n_guardia: 'guardia', n_medium: 'medium' }[NIGHT_ORDER[i]];
+    const r = { n_mitomane: 'mitomane', n_lupi: 'lupo', n_veggente: 'veggente', n_civetta: 'civetta', n_guardia: 'guardia', n_medium: 'medium', n_oste: 'oste' }[NIGHT_ORDER[i]];
     const late = S.night === 1 && (r === 'medium' || (r === 'guardia' && (S.settings.lateGuard ?? false)));
-    const ok = r === 'lupo' || (r === 'mitomane' ? S.night === 2 && S.hadMitomane : hasRole(r));
+    const ok = r === 'lupo' || (r === 'mitomane' ? S.night === 2 && S.hadMitomane : r === 'oste' ? !!S.oste : hasRole(r));
     if (ok && !late) break; i++;
   }
   return NIGHT_ORDER[i];
@@ -225,7 +233,7 @@ function next(ph) {
 async function roleStep(fid, role, key, sec, cond) {
   AUDIO.sfx('gufo');
   await say(key); if (!live(fid)) return false;
-  const actor = role === 'mitomane' ? S.players.find(p => p.alive && p.wasMito && !p.mitoDone) : roleAlive(role);
+  const actor = role === 'mitomane' ? S.players.find(p => p.alive && p.wasMito && !p.mitoDone) : role === 'oste' ? osteActor() : roleAlive(role);
   if (!actor) { await sleep(14000 + Math.random() * 6000); if (!live(fid)) return false; await say(key + 'Fine'); return live(fid); } // finto: tempo e frasi uguali, nessuno capisce che è morto
   botsRole(fid, role);
   await waitFor(sec, cond, { graceMs: ['veggente', 'medium', 'mitomane'].includes(role) ? 10000 : 4000 }); // qualche secondo per segnarsi tutto sul taccuino
@@ -243,7 +251,49 @@ PH.n_mitomane = async fid => { if (await roleStep(fid, 'mitomane', 'mitomane', 2
 PH.n_civetta = async fid => { if (await roleStep(fid, 'civetta', 'civetta', 20, () => !!S.nd.owlTarget)) stacco(next('n_civetta')); };
 PH.n_veggente = async fid => { if (await roleStep(fid, 'veggente', 'veggente', 25, () => !!S.nd.seerTarget)) stacco(next('n_veggente')); };
 PH.n_guardia = async fid => { if (await roleStep(fid, 'guardia', 'guardia', 20, () => !!S.nd.guardTarget)) stacco(next('n_guardia')); };
-PH.n_medium = async fid => { if (await roleStep(fid, 'medium', 'medium', 15, () => S.nd.mediumOk)) stacco('alba'); };
+PH.n_medium = async fid => { if (await roleStep(fid, 'medium', 'medium', 15, () => S.nd.mediumOk)) stacco(next('n_medium')); };
+PH.n_oste = async fid => { if (await roleStep(fid, 'oste', 'oste', 20, () => !!S.nd.osteTargets)) stacco('alba'); };
+
+// ---------------- L'OSTE ----------------
+// chi tiene la locanda adesso (se ha appena ereditato e non ha ancora letto il telefono, stanotte ci pensa il gufo)
+const osteActor = () => alive().find(p => p.role === 'oste' && !p.osteNew);
+const osteMax = () => Math.max(1, Math.min(4, S.settings.osteN || 1));
+// non a se stesso, né a chi ha già bevuto la notte prima (a meno che non resti proprio nessun altro)
+function ostePool(pid, from = alive()) {
+  const o = from.filter(x => x.id !== pid), f = o.filter(x => !S.oste.last.includes(x.id));
+  return f.length ? f : o;
+}
+// quando l'Oste muore, la locanda passa in segreto a un contadino vivo; se non ce ne sono più, di nascosto offre il gufo
+function passaOste() {
+  if (!S.oste || roleAlive('oste')) return;
+  const c = alive().filter(p => p.role === 'contadino'); if (!c.length) return;
+  const h = rnd(c); h.role = 'oste'; h.osteNew = !h.bot; S.oste.keepers.push(h.id); changed();
+}
+async function bevuta(fid) {
+  const nd = S.nd; if (!S.oste || nd.osteLogged) return;
+  let to = nd.osteTargets, by = nd.osteBy;
+  if (!to) { // nessun Oste, o tempo scaduto: sceglie il gufo tra chi era vivo stanotte
+    const o = ostePool((roleAlive('oste') || {}).id, S.players.filter(p => p.alive || (nd.dead || []).includes(p.id)));
+    to = shuffle(o).slice(0, osteMax()).map(x => x.id); by = 'gufo';
+  }
+  nd.osteLogged = true; S.oste.last = to; to.forEach(id => S.oste.log.push({ by, to: id, night: S.night }));
+  S.brinda = to; changed(); AUDIO.sfx('tamburo');
+  const vivi = to.filter(id => P(id).alive), morti = to.filter(id => !P(id).alive);
+  if (vivi.length === 1) await say('osteOffre', { nome: name(vivi[0]) }); else if (vivi.length) await say('osteOffreTanti', { lista: listNames(vivi) });
+  for (const id of morti) { if (!live(fid)) return; await say('osteUltimo', { nome: name(id) }); }
+  if (live(fid)) await sleep(3000);
+  if (S.brinda) { S.brinda = null; changed(); }
+}
+// tabella di fine partita: chi offriva, quante volte e a chi
+function osteTable() {
+  if (!S.oste) return null;
+  const row = (who, by) => { const l = S.oste.log.filter(x => x.by === by); return { who, owl: by === 'gufo', n: l.length, to: l.map(x => name(x.to)) }; };
+  const rows = S.oste.keepers.map(id => row(name(id), id));
+  const g = row('Il gufo', 'gufo'); if (g.n) rows.push(g);
+  const c = {}; S.oste.log.forEach(x => c[x.to] = (c[x.to] || 0) + 1);
+  const max = Math.max(0, ...Object.values(c));
+  return { rows, max, top: Object.keys(c).filter(id => c[id] === max).map(name) };
+}
 
 PH.alba = async fid => {
   AUDIO.setNight(false);
@@ -265,9 +315,12 @@ PH.alba = async fid => {
   if (deaths.length) {
     for (const d of deaths) { P(d).alive = false; S.deadTonight = d; changed(); AUDIO.sfx('fuoco'); await say('morto', { nome: name(d) }); if (!live(fid)) return; }
   } else await say(target ? 'salvato' : 'nessunaPreda');
+  S.nd.dead = deaths; if (!live(fid)) return;
+  await bevuta(fid); if (!live(fid)) return;
   S.nd.chat = []; // la chat dei lupi si cancella all'alba
   if (!live(fid)) return;
   if (checkWin()) return;
+  passaOste();
   await sleep(1500); if (live(fid)) goto(S.settings.discussSec > 0 ? 'd_discussione' : 'd_turni');
 };
 
@@ -481,6 +534,7 @@ PH.d_ultima = async fid => {
   AUDIO.setMusicQuiet(false); AUDIO.sfx('fuoco');
   await say('addio', { nome: p.name }); if (!live(fid)) return;
   if (checkWin()) return;
+  passaOste();
   await sleep(1500); if (live(fid)) goto('n_inizio');
 };
 // chi può proteggere la guardia: se stessa e la stessa persona di ieri solo se gli interruttori lo permettono
@@ -500,7 +554,9 @@ PH.fine = async fid => {
   else if (S.winner === 'lupi') { AUDIO.startMusic('notte'); AUDIO.sfx('lupiVincono'); await say('vinconoLupi'); }
   else { AUDIO.startMusic('giorno'); AUDIO.sfx('festa'); await say('vinceVillaggio'); }
   if (!live(fid)) return;
-  await say('carteFinali');
+  await say('carteFinali'); if (!live(fid)) return;
+  const ot = osteTable();
+  if (ot && ot.top.length) await say(ot.top.length > 1 ? 'osteBevutoTanti' : 'osteBevutoUno', { lista: ot.top.length > 1 ? ot.top.slice(0, -1).join(', ') + ' e ' + ot.top[ot.top.length - 1] : ot.top[0] });
 };
 // chi non ha votato allo scadere: il gufo lo chiama e si aspetta. "Avanti" sul computer fa votare a caso chi manca
 async function forceVotes(fid, map, kind, optionsFor) {
@@ -532,12 +588,13 @@ function botsWolves(fid) {
   }, 1500);
 }
 function botsRole(fid, role) {
-  const p = role === 'mitomane' ? S.players.find(x => x.alive && x.wasMito && !x.mitoDone) : roleAlive(role); if (!p || !p.bot) return;
+  const p = role === 'mitomane' ? S.players.find(x => x.alive && x.wasMito && !x.mitoDone) : role === 'oste' ? osteActor() : roleAlive(role); if (!p || !p.bot) return;
   if (role === 'mitomane') return botLater(fid, 3000 + Math.random() * 4000, () => act(p.id, { t: 'mitoPick', target: rnd(alive().filter(x => x.id !== p.id)).id }));
   botLater(fid, 3000 + Math.random() * 4000, () => {
     if (role === 'veggente') { const o = alive().filter(x => x.id !== p.id); act(p.id, { t: 'seerPick', target: rnd(o).id }); }
     if (role === 'guardia') { const o = alive().filter(x => guardOk(x, p.id)); if (o.length) act(p.id, { t: 'guardPick', target: rnd(o).id }); }
     if (role === 'medium') act(p.id, { t: 'mediumOk' });
+    if (role === 'oste') act(p.id, { t: 'ostePick', targets: shuffle(ostePool(p.id)).slice(0, osteMax()).map(x => x.id) });
     if (role === 'civetta') { const o = alive().filter(x => x.id !== p.id); act(p.id, { t: 'owlPick', target: rnd(o).id }); }
   });
 }
@@ -571,7 +628,7 @@ function botsBring(fid) {
 // ---------------- VISTA PER OGNI TELEFONO ----------------
 function viewFor(p) {
   const al = alive().map(x => ({ id: x.id, name: x.name, bot: !!x.bot }));
-  const v = { t: 'state', game: S.gameId || '', rules: { lateGuard: S.settings.lateGuard ?? false, ghostVote: S.settings.ghostVote ?? true }, phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
+  const v = { t: 'state', game: S.gameId || '', rules: { lateGuard: S.settings.lateGuard ?? false, ghostVote: S.settings.ghostVote ?? true, osteN: osteMax() }, phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
     players: S.players.map(x => ({ id: x.id, name: x.name, alive: x.alive })), timerLeft: S.timer ? Math.max(0, S.timer.left) : null, paused, night: S.night, day: S.day, owl: S.owl };
   const nd = S.nd, dd = S.dd;
   if (S.phase === 'lobby') v.lobby = { names: S.players.map(x => x.name) };
@@ -582,6 +639,11 @@ function viewFor(p) {
   if (p.role === 'massone') v.me.mates = S.players.filter(x => x.role === 'massone' && x.id !== p.id).map(x => x.name);
   if (S.phase === 'n_mitomane' && p.alive && p.wasMito && (!p.mitoDone || nd.mitoTarget)) v.mito = { options: al.filter(x => x.id !== p.id), target: nd.mitoTarget, targetName: nd.mitoTarget ? name(nd.mitoTarget) : null, result: nd.mitoResult || null };
   if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta') v.civetta = { options: al.filter(x => x.id !== p.id), target: nd.owlTarget, targetName: nd.owlTarget ? name(nd.owlTarget) : null };
+  if (p.osteNew && p.alive) v.osteNew = true;
+  if (S.phase === 'n_oste' && p.alive && p.role === 'oste' && !p.osteNew) {
+    const pool = ostePool(p.id).map(x => x.id), no = S.oste.last.filter(id => P(id).alive && id !== p.id && !pool.includes(id));
+    v.oste = { options: al.filter(x => pool.includes(x.id)), max: Math.min(osteMax(), pool.length), done: nd.osteTargets ? listNames(nd.osteTargets) : null, last: no.length ? listNames(no) : null, lastN: no.length };
+  }
   if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && p.id === (roleAlive('veggente') || {}).id) v.seer = { options: al.filter(x => x.id !== p.id), target: nd.seerTarget, result: nd.seerTarget ? nd.seerResult : null, targetName: nd.seerTarget ? name(nd.seerTarget) : null };
   if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia') v.guard = { options: al.filter(x => guardOk(x, p.id)), target: nd.guardTarget, last: S.lastGuard && !S.settings.guardSame ? name(S.lastGuard) : null, self: !!S.settings.guardSelf };
   if (S.phase === 'n_medium' && p.alive && p.role === 'medium') v.medium = S.lastOut ? { name: name(S.lastOut.id), wolf: S.lastOut.wolf, used: !!S.nd.mediumOk } : { none: true, used: !!S.nd.mediumOk };
@@ -599,7 +661,7 @@ function viewFor(p) {
     if (['d_faccia', 'd_porta', 'd_ballvoto'].includes(S.phase)) v.ballot = dd.ballot.length ? dd.ballot.map(name) : dd.top.map(name);
     if (S.phase === 'd_ultima') v.out = { id: dd.out, name: name(dd.out) };
   }
-  if (S.phase === 'fine') v.end = { winner: S.winner, roles: S.players.map(x => ({ name: x.name, role: x.role, alive: x.alive })) };
+  if (S.phase === 'fine') v.end = { winner: S.winner, oste: osteTable(), roles: S.players.map(x => ({ name: x.name, role: x.role, alive: x.alive })) };
   return v;
 }
 let bcT = null;
@@ -612,7 +674,7 @@ function broadcastTimer() { if (!net) return; for (const [, c] of connOf) net.se
 function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720); $('stage').style.transform = `scale(${s})`; }
 addEventListener('resize', fit); fit();
 
-const NIGHT_PH = ['lobby', 'reveal', 'n_inizio', 'n_stacco', 'n_mitomane', 'n_civetta', 'n_lupi', 'n_veggente', 'n_guardia', 'n_medium'];
+const NIGHT_PH = ['lobby', 'reveal', 'n_inizio', 'n_stacco', 'n_mitomane', 'n_civetta', 'n_lupi', 'n_veggente', 'n_guardia', 'n_medium', 'n_oste'];
 function isNight() { if (S.phase === 'rules') return !!(S.rulesSlide && S.rulesSlide.night); return NIGHT_PH.includes(S.phase) || (S.phase === 'fine' && S.winner === 'lupi'); }
 function fmt(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
@@ -623,7 +685,7 @@ function headerInfo() {
     lobby: ['LUPUS', 'IN ATTESA DEI GIOCATORI', '#F29A3A', '#1A1205'], rules: ['REGOLE', (S.rulesSlide ? S.rulesSlide.step : '') + ' · N = AVANTI · ESC = ESCI', '#F29A3A', '#1A1205'], reveal: ['LE CARTE', 'GUARDATE IL VOSTRO RUOLO' + t, '#F29A3A', '#1A1205'],
     n_inizio: [N, 'BENDE GIÙ', '#F29A3A', '#1A1205'], n_stacco: [N, 'IL VILLAGGIO DORME', '#2A3A6E', '#F4E9C8'], n_lupi: [N, 'I LUPI STANNO SCEGLIENDO' + t, '#F29A3A', '#1A1205'],
     n_veggente: [N, 'LA VEGGENTE GUARDA' + t, '#B58CFF', '#1A0F30'], n_guardia: [N, 'LA GUARDIA PROTEGGE' + t, '#5EA2FF', '#0A1630'],
-    n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], n_mitomane: [N, 'IL MITOMANE SCEGLIE' + t, '#E07BD0', '#2A1838'], n_civetta: [N, 'LA CIVETTA INDICA' + t, '#9FC9F0', '#14263A'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
+    n_medium: [N, 'LA MEDIUM ASCOLTA' + t, '#4FD1C5', '#06201E'], n_mitomane: [N, 'IL MITOMANE SCEGLIE' + t, '#E07BD0', '#2A1838'], n_oste: [N, "L'OSTE VERSA DA BERE" + t, '#6CCB8E', '#0B2417'], n_civetta: [N, 'LA CIVETTA INDICA' + t, '#9FC9F0', '#14263A'], alba: [G, "L'ALBA", '#F2C14A', '#1A1205'],
     d_turni: [G, 'SOSPETTI E VOTO A TURNO', '#F2C14A', '#1A1205'], d_discussione: [G, 'DISCUSSIONE' + t, '#F2C14A', '#1A1205'],
     d_voto: [G, 'VOTO SEGRETO' + t, '#3FA66B', '#FFFFFF'], d_lettura: [G, 'ECCO I VOTI', '#E2552B', '#FFFFFF'],
     d_spareggio: [G, 'BALLOTTAGGIO' + t, '#E2552B', '#FFFFFF'], d_porta: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'], d_faccia: [G, 'FACCIA A FACCIA' + t, '#D7262B', '#FFFFFF'],
@@ -713,6 +775,7 @@ function houseState(id) {
   if (S.phase === 'rules') { const b = S.rulesSlide && S.rulesSlide.badges && S.rulesSlide.badges[id]; return { badge: b || null, hot: !!(b && b[3]), spot: false, dim: false }; }
   const p = P(id), dd = S.dd, ph = S.phase;
   let badge = null, hot = false, spot = false, dim = false;
+  if (ph === 'alba' && (S.brinda || []).includes(id)) badge = ['🍺 BEVE', '#6CCB8E', '#0B2417'];
   if (ph === 'reveal' && p.seen) badge = ['✓ ha visto', 'rgba(20,16,10,.85)', '#F4E9C8'];
   if (dd) {
     if (ph === 'd_turni' && dd.ghostVoting && !p.alive) badge = dd.gvotes[id] ? ['✓ ha votato', 'rgba(20,16,10,.85)', '#F4E9C8'] : ['il fantasma vota…', 'rgba(20,16,10,.85)', '#B9C2E8'];
@@ -815,9 +878,11 @@ function renderChars() {
   if (S.phase === 'n_guardia') back(IMG.guardia, 190, 280, 'rgba(94,162,255,.65)');
   if (S.phase === 'n_mitomane') back(IMG.mitomane, 150, 290, 'rgba(224,123,208,.6)');
   if (S.phase === 'n_civetta') back(IMG.civetta, 130, 300, 'rgba(159,201,240,.6)');
+  if (S.phase === 'n_oste' || (S.phase === 'alba' && S.brinda)) back(IMG.oste, 192, 282, 'rgba(108,203,142,.6)');
   if (S.phase === 'n_medium') back(IMG.medium, 170, 280, 'rgba(79,209,197,.65)');
   const h = c.map(o => `<div class="char" style="left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;z-index:${o.z}"><div class="aura" style="background:${o.g}"></div><img src="${o.img}" style="width:${o.w}px;height:${o.h}px;object-fit:contain" alt=""></div>`).join('');
-  if ($('chars').dataset.k !== S.phase) { $('chars').innerHTML = h; $('chars').dataset.k = S.phase; }
+  const ck = S.phase + (S.phase === 'alba' && S.brinda ? '-oste' : '');
+  if ($('chars').dataset.k !== ck) { $('chars').innerHTML = h; $('chars').dataset.k = ck; }
 }
 function renderCenter() {
   let h = '', key = S.phase;
@@ -841,11 +906,14 @@ function renderCenter() {
   if (S.phase === 'fine') {
     key += S.winner + S.players.map(p => p.name + p.alive).join();
     // tutte le carte devono stare tra il titolo e le scritte del gufo: righe e misure calcolate sul numero di giocatori
-    const n = S.players.length, cols = n <= 8 ? n : Math.ceil(n / 2), rows = Math.ceil(n / cols);
-    const cw = Math.min(118, Math.floor((1120 - 10 * (cols - 1)) / cols)), ch = rows === 1 ? 200 : 168, ih = rows === 1 ? 110 : 84;
-    const top = rows === 1 ? 290 : 225;
-    h = `<div class="endTitle" style="top:${rows === 1 ? 150 : 110}px;color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : S.winner === 'criceto' ? 'VINCE IL CRICETO MANNARO' : 'VINCE IL VILLAGGIO'}</div><div class="cards" style="top:${top}px;grid-template-columns:repeat(${cols},${cw}px)">` +
+    // con l'Oste le carte stanno a sinistra e la tabella delle bevute a destra
+    const ot = osteTable();
+    const n = S.players.length, cols = ot ? (n <= 8 ? Math.ceil(n / 2) : 6) : n <= 8 ? n : Math.ceil(n / 2), rows = Math.ceil(n / cols);
+    const cw = Math.min(118, Math.floor(((ot ? 760 : 1120) - 10 * (cols - 1)) / cols)), ch = rows === 1 ? 200 : rows === 2 ? 168 : 122, ih = rows === 1 ? 110 : rows === 2 ? 84 : 56;
+    const top = rows === 1 ? 290 : rows === 2 ? 225 : 200;
+    h = `<div class="endTitle" style="top:${rows === 1 ? 150 : 110}px;color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : S.winner === 'criceto' ? 'VINCE IL CRICETO MANNARO' : 'VINCE IL VILLAGGIO'}</div><div class="cards${ot ? ' conOste' : ''}" style="top:${top}px;grid-template-columns:repeat(${cols},${cw}px)">` +
       S.players.map(p => `<div class="card" style="width:${cw}px;height:${ch}px;background:${ROLE_COL[p.role][0]};border-color:${ROLE_COL[p.role][1]};opacity:${p.alive ? 1 : .55}"><img src="${IMG[p.role]}" style="height:${ih}px" alt=""><b style="font-size:${cw < 100 ? 11 : 13}px">${ROLE_NAME[p.role]}</b><span>${esc(p.name)}</span></div>`).join('') + `</div>`;
+    if (ot) h += `<div class="osteTab${ot.rows.length > 4 ? ' tanti' : ''}" style="top:${top}px"><h3><img src="${IMG.oste}" alt="">La locanda</h3><table><tr><th>Chi offriva</th><th>Quante</th><th>A chi</th></tr>${ot.rows.map(r => `<tr class="${r.owl ? 'gufo' : ''}"><td>${r.owl ? '🦉' : '🍺'} ${esc(r.who)}</td><td>${r.n}</td><td>${esc(r.to.join(', ')) || '–'}</td></tr>`).join('')}</table>${ot.top.length ? `<p>${ot.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(ot.top.join(', '))}</b><br>${ot.max} ${ot.max === 1 ? 'sorso' : 'sorsi'}${ot.top.length > 1 ? ' a testa' : ''}</p>` : ''}</div>`;
   }
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
@@ -878,7 +946,7 @@ function rulesSlides() {
   const lg = st.lateGuard ?? false, gv = st.ghostVote ?? true;
   const pl = DEMO.map((n, i) => ({ id: 'demo' + i, name: n, alive: true }));
   const opts = ids => ids.map(i => ({ id: 'demo' + i, name: DEMO[i] }));
-  const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
+  const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg, osteN: st.osteN || 1 }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
     ...over, me: { id: 'demo0', name: 'Marco', alive: true, role: 'contadino', seen: false, ...(over.me || {}) } }, ...extra });
   const card = (role, more = {}) => ph('reveal', { me: { role, ...more } }, { flipped: true });
   const sl = [
@@ -940,7 +1008,7 @@ function rulesSlides() {
     { title: 'Ultimi consigli', night: true, phone: ph('n_stacco'),
       text: ['Di notte bende sempre giù e telefoni in silenzio.', 'Chi è morto non parla, non fa facce e non suggerisce.', 'Chi organizza può mettere in <b>pausa</b> con la barra spaziatrice.', 'Mentite, accusate, difendetevi: è il bello del gioco.'],
       say: 'Ultimi consigli: di notte bende sempre giù e telefoni in silenzio. Chi è morto non parla e non fa facce. Chi organizza può mettere in pausa con la barra spaziatrice. E ora, mentite, accusate, difendetevi.' },
-    { title: 'Personaggi opzionali', night: true, imgs: ['indemoniato', 'massone', 'criceto', 'mitomane', 'civetta'], phone: card('indemoniato'),
+    { title: 'Personaggi opzionali', night: true, imgs: ['indemoniato', 'massone', 'criceto', 'mitomane', 'oste', 'civetta'], phone: card('indemoniato'),
       text: ['Se siete in tanti, chi organizza può aggiungere dei personaggi in più.', 'Prendono il posto di qualche contadino.', 'Chi li riceve trova tutto spiegato sulla sua carta. Eccoli, uno per uno.'],
       say: 'Se siete in tanti, si possono aggiungere dei personaggi in più. Chi li riceve trova tutto spiegato sulla sua carta. Ve li presento uno per uno.' },
     { title: 'Indemoniato', night: true, imgs: ['indemoniato'], phone: card('indemoniato'),
@@ -955,6 +1023,9 @@ function rulesSlides() {
     { title: 'Mitomane', night: true, imgs: ['mitomane'], phone: card('mitomane'),
       text: ['La <b>seconda notte</b> sceglie una persona sul telefono.', 'Se è un lupo diventa lupo, se è la veggente diventa veggente.', 'Altrimenti diventa un semplice contadino.'],
       say: 'Il mitomane, la seconda notte, sceglie una persona da imitare. Se è un lupo diventa lupo, se è la veggente diventa veggente, altrimenti diventa un semplice contadino.' },
+    { title: 'Oste', night: true, imgs: ['oste'], phone: ph('n_oste', { me: { role: 'oste' }, oste: { options: opts([1, 2, 3, 4, 5, 6, 7]), max: st.osteN || 1, done: null, last: null } }, { osel: ['demo2'] }),
+      text: ['Gioca <b>col villaggio</b>. Ogni notte, dalla prima, sceglie a chi <b>offrire da bere</b>' + ((st.osteN || 1) > 1 ? ', fino a ' + st.osteN + ' persone.' : '.'), 'Non può scegliere se stesso, né chi ha già bevuto la notte prima.', 'La mattina dico chi beve: un sorso di quello che avete nel bicchiere, anche acqua.', 'Se l\'Oste muore, la locanda passa <b>in segreto a un contadino</b>: lo scopre sul telefono.'],
+      say: 'L\'Oste gioca col villaggio. Ogni notte sceglie sul telefono a chi offrire da bere, e la mattina io vi dico chi beve: un sorso di quello che avete nel bicchiere, va bene anche l\'acqua. Se l\'Oste muore, la locanda passa in segreto a un contadino, che lo scopre sul telefono.' },
     { title: 'Civetta', night: true, imgs: ['civetta'], phone: card('civetta'),
       text: ['Ogni notte, dalla prima, indica una persona sul telefono.', 'Il giorno dopo quella persona va <b>per forza al faccia a faccia</b>, oltre ai più votati.'],
       say: 'La civetta, ogni notte, indica una persona sul telefono. Il giorno dopo quella persona va per forza al faccia a faccia, insieme ai più votati. Questo è tutto, miei cari. Buona partita!' }
@@ -1034,29 +1105,30 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? false; $('sGuardSelf').checked = !!s.guardSelf; $('sNightVol').value = Math.round(AUDIO.getNightVol() * 100); $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? false; $('sGuardSelf').checked = !!s.guardSelf; $('sNightVol').value = Math.round(AUDIO.getNightVol() * 100); $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('oOste').checked = !!s.optOste; $('sOsteN').value = s.osteN || 1; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
-  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.guardSelf = $('sGuardSelf').checked; s.guardSame = $('sGuardSame').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.guardSelf = $('sGuardSelf').checked; s.guardSame = $('sGuardSame').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.optOste = $('oOste').checked; s.osteN = n('sOsteN', 1, 4, 1); s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
 function rolesUi() {
   const lobby = S.phase === 'lobby';
-  ['sGuardSelf', 'sGuardSame', 'sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost', 'sLateGuard', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => $(id).disabled = !lobby);
+  ['sGuardSelf', 'sGuardSame', 'sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost', 'sLateGuard', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto', 'oOste'].forEach(id => $(id).disabled = !lobby);
+  $('sOsteN').disabled = !lobby || !$('oOste').checked;
   $('sRolesBox').classList.toggle('off', !$('sRolesManual').checked);
   const n = S.players.filter(p => !p.bot).length + ($('sTest').checked ? (parseInt($('sBots').value, 10) || 0) : 0);
-  const st = { optIndemoniato: $('oIndemoniato').checked, optMassoni: $('oMassoni').checked, optCivetta: $('oCivetta').checked, optMitomane: $('oMitomane').checked, optCriceto: $('oCriceto').checked, rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
+  const st = { optIndemoniato: $('oIndemoniato').checked, optMassoni: $('oMassoni').checked, optCivetta: $('oCivetta').checked, optMitomane: $('oMitomane').checked, optCriceto: $('oCriceto').checked, optOste: $('oOste').checked, rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
   if (!lobby) { $('sRolesMsg').textContent = 'I ruoli si scelgono solo prima di iniziare: premi "Nuova partita" per tornare alla stanza d\'attesa.'; return; }
   if (n < 4) { $('sRolesMsg').textContent = 'Con almeno 4 giocatori ti dico come vengono i ruoli.'; return; }
   const plan = rolePlan(n, st), c = r => plan.roles.filter(x => x === r).length;
-  $('sRolesMsg').textContent = `Con ${n} giocatori: ${c('lupo')} lupi, ${['veggente', 'guardia', 'medium', 'indemoniato', 'civetta', 'mitomane', 'criceto'].filter(c).concat(c('massone') ? ['2 massoni'] : []).join(', ') || 'nessun ruolo speciale'}, ${n - plan.roles.length} contadini. ${plan.note}`;
+  $('sRolesMsg').textContent = `Con ${n} giocatori: ${c('lupo')} lupi, ${['veggente', 'guardia', 'medium', 'indemoniato', 'civetta', 'mitomane', 'criceto', 'oste'].filter(c).concat(c('massone') ? ['2 massoni'] : []).join(', ') || 'nessun ruolo speciale'}, ${n - plan.roles.length} contadini. ${plan.note}`;
 }
-['sGuardSelf', 'sGuardSame', 'sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
+['sGuardSelf', 'sGuardSame', 'sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sTest', 'sBots', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto', 'oOste'].forEach(id => { $(id).addEventListener('input', rolesUi); $(id).addEventListener('change', rolesUi); });
 $('sElTest').onclick = async () => {
   AUDIO.init(); AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim());
   $('sElMsg').textContent = 'Provo…';

@@ -106,3 +106,7 @@ button{transition:transform .08s ease,filter .08s ease,background-color .15s eas
 button.tap{transform:scale(.95);filter:brightness(1.2)}
 .btn.sent,.btn.sent:disabled{background:#3FA66B !important;color:#fff !important;opacity:1}
 .opt.tap{border-color:#F2C14A}
+
+.locT{margin:18px 0 6px;color:#6CCB8E}
+.roles.loc div{background:rgba(108,203,142,.12);text-align:left}
+.roles.loc small{display:block;font-size:14px;opacity:.8}

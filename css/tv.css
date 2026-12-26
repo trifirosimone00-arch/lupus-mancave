@@ -141,3 +141,18 @@ body.mouse #controls{opacity:1}
 /* il fuoco del falò ridisegnato sopra i personaggi: così stanno DIETRO al falò */
 .fireov{position:absolute;left:540px;top:330px;width:200px;height:185px;z-index:450;pointer-events:none;transition:opacity 2.5s ease}
 .fireov.hidden{display:block!important;opacity:0}
+
+/* fine partita con l'Oste: carte a sinistra, tabella delle bevute a destra */
+.cards.conOste{left:24px;transform:none;max-width:800px}
+.osteTab{position:absolute;right:24px;width:390px;box-sizing:border-box;padding:12px 16px;border-radius:20px;background:rgba(10,28,19,.9);border:1px solid #6CCB8E;z-index:850;color:#F4E9C8}
+.osteTab h3{margin:0 0 6px;font-family:Cinzel,serif;font-size:22px;color:#6CCB8E;display:flex;align-items:center;gap:10px}
+.osteTab h3 img{height:58px}
+.osteTab table{width:100%;border-collapse:collapse;font-size:17px;line-height:1.25}
+.osteTab th{font-size:13px;text-align:left;color:#A9C9B5;font-weight:700;padding:2px 6px}
+.osteTab td{padding:5px 6px;border-top:1px solid rgba(108,203,142,.3);vertical-align:top;font-weight:700}
+.osteTab td:nth-child(2),.osteTab th:nth-child(2){text-align:center}
+.osteTab .gufo td{color:#F2C14A}
+.osteTab p{margin:8px 0 0;font-size:18px;text-align:center}
+.osteTab p b{color:#F2C14A}
+.osteTab.tanti h3 img{height:36px}.osteTab.tanti table{font-size:15px}.osteTab.tanti td{padding:3px 6px}.osteTab.tanti p{font-size:16px}
+.osteTab td:first-child{white-space:nowrap}

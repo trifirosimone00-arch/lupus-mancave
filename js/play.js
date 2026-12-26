@@ -14,6 +14,7 @@ const ROLE = {
   massone: { img: 'img/massone-dipinto.webp', name: 'MASSONE', col: '#D9B45B', bg: '#2B2414', team: 'SQUADRA: VILLAGGIO', desc: "Siete due massoni e vi conoscete fin dall'inizio: di lui puoi fidarti. Di notte non fate niente." },
   criceto: { img: 'img/criceto-dipinto.webp', name: 'CRICETO MANNARO', col: '#F29A3A', bg: '#3A2810', team: 'GIOCHI DA SOLO', desc: "I lupi non possono ucciderti, ma se la veggente ti guarda muori. Se arrivi vivo a fine partita vinci solo tu. Di notte non fai niente." },
   mitomane: { img: 'img/mitomane-dipinto.webp', name: 'MITOMANE', col: '#E07BD0', bg: '#2A1838', team: 'SQUADRA: ?', desc: "La seconda notte scegli qualcuno da imitare: se è un lupo diventi lupo, se è la veggente diventi veggente, altrimenti diventi contadino." },
+  oste: { img: 'img/oste-dipinto.webp', name: 'OSTE', col: '#6CCB8E', bg: '#123524', team: 'SQUADRA: VILLAGGIO', desc: (g, n) => `Ogni notte, dalla prima, offri da bere a ${n > 1 ? "un massimo di " + n + " persone" : "una persona"}: la mattina il gufo dice chi beve. Non a te stesso, e non a chi ha già bevuto la notte prima.` },
   civetta: { img: 'img/civetta-dipinto.webp', name: 'CIVETTA', col: '#9FC9F0', bg: '#14263A', team: 'SQUADRA: VILLAGGIO', desc: "Ogni notte, dalla prima, indichi una persona: il giorno dopo finisce per forza al faccia a faccia, oltre ai più votati." }
 };
 let me = JSON.parse(localStorage.getItem(KEY) || 'null'); // {pid, name}
@@ -21,6 +22,7 @@ let peek = false; // la carta rivista si mostra coperta: si gira solo toccandola
 let st = null, timerEnd = null, sel = null, wsel = null, flipped = false, showCard = false, conn = null, lastPhase = null, chatDraft = '';
 // ---- taccuino: i tuoi sospetti, salvati solo su questo telefono ----
 let showNotes = false;
+let osel = []; // a chi offre l'Oste
 const notesKey = () => KEY + '-taccuino-' + ((st && st.game) || '');
 const notes = () => { try { return JSON.parse(localStorage.getItem(notesKey()) || '{}'); } catch (e) { return {}; } };
 const saveNote = (n, k, v) => { const o = notes(); o[n] = { ...(o[n] || {}), [k]: v }; localStorage.setItem(notesKey(), JSON.stringify(o)); };
@@ -30,7 +32,7 @@ function notesPanel(s) {
     s.players.filter(x => x.id !== s.me.id).map((x, i) => { const o = n[x.name] || {}; return `<div class="nrow ${x.alive ? '' : 'dead'}"><div class="nhead"><b>${esc(x.name)}</b><span>${['', 'lupo?', 'innocente?'].map(t => `<button class="tag ${o.tag === t ? 'on' : ''} ${t === 'lupo?' ? 'w' : t ? 'g' : ''}" data-tag="${esc(x.name)}" data-v="${t}">${t || '–'}</button>`).join('')}</span></div><textarea id="note_${i}" data-note="${esc(x.name)}" rows="1" placeholder="appunti…">${esc(o.text || '')}</textarea></div>`; }).join('') +
     `</div><button class="btn ghost" id="closeNotes" style="max-width:300px">Chiudi il taccuino</button></div>`;
 }
-const notesFab = s => (s && s.me && !['lobby', 'late', 'reveal', 'fine'].includes(s.phase) && (!s.phase.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.mito || s.wolf)) ? `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>` : '';
+const notesFab = s => (s && s.me && !['lobby', 'late', 'reveal', 'fine'].includes(s.phase) && (!s.phase.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.oste || s.mito || s.wolf)) ? `<button class="notesFab" id="notesFab" aria-label="Taccuino"><img src="img/taccuino-icona.webp" alt=""></button>` : '';
 
 const DEMO = new URLSearchParams(location.search).has('demo');
 if (!room && !DEMO) { $('app').innerHTML = `<div class="center"><h1>Lupus della Mancave</h1><p class="note">Inquadra il codice sulla TV per entrare nella partita.</p></div>`; return; }
@@ -50,14 +52,15 @@ function onMsg(m) {
   if (m.t === 'timer') { timerEnd = m.left == null ? null : Date.now() + m.left; return; }
   if (m.t === 'state') {
     if (actsNow(m) && !(st && actsNow(st))) showNotes = false;
-    if (m.phase !== lastPhase) { sel = null; wsel = null; lastPhase = m.phase; showNotes = false; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
+    if (m.phase !== lastPhase) { sel = null; wsel = null; osel = []; lastPhase = m.phase; showNotes = false; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
     if (m.game && (!st || st.game !== m.game)) Object.keys(localStorage).filter(k => k.startsWith(KEY + '-taccuino') && k !== KEY + '-taccuino-' + m.game).forEach(k => localStorage.removeItem(k));
+    if (m.osteNew && !(st && st.osteNew)) flipped = false; // la carta nuova arriva sempre coperta
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
     $('pauseP').classList.toggle('hidden', !m.paused);
     render();
   }
 }
-function actsNow(m) { return !!(m.civetta || m.wolf || m.seer || m.guard || m.medium || m.vote || m.bring || m.bvote || (m.speaker && m.speaker.id === m.me.id) || (m.out && m.out.id === m.me.id)); }
+function actsNow(m) { return !!(m.civetta || m.oste || m.wolf || m.seer || m.guard || m.medium || m.vote || m.bring || m.bvote || (m.speaker && m.speaker.id === m.me.id) || (m.out && m.out.id === m.me.id)); }
 const left = () => timerEnd ? Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000)) : null;
 const fmt = s => s == null ? '' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 setInterval(() => { document.querySelectorAll('[data-t]').forEach(el => { const s = left(); el.textContent = fmt(s) || (el.tagName === 'B' ? '…' : ''); const t = el.closest('.timer'); if (t) t.classList.toggle('low', s != null && s <= 5); }); }, 250);
@@ -65,7 +68,7 @@ const send = m => conn && conn.send(m);
 
 // ---------- schermate ----------
 function top(title, pill, col = '#F29A3A', fg = '#1A1205') {
-  return `<div class="top"><b>${esc(title)}</b>${pill ? `<span class="pill" style="background:${col};color:${fg}">${esc(pill)}${timerEnd ? ' · <span data-t>${fmt(left())}</span>' : ''}</span>` : ''}</div>`;
+  return `<div class="top"><b>${esc(title)}</b>${pill ? `<span class="pill" style="background:${col};color:${fg}">${esc(pill)}${timerEnd ? ' · <span data-t>' + fmt(left()) + '</span>' : ''}</span>` : ''}</div>`;
 }
 function optList(opts, cls = 'list', noteFn) {
   return `<div class="${cls}">` + opts.map(o => `<button class="opt ${sel === o.id ? 'sel' : ''}" data-sel="${esc(o.id)}"><span class="dot">${esc(o.name[0] || '?')}</span><span class="nm">${esc(o.name)}</span><small>${esc(noteFn ? noteFn(o) : (o.note || ''))}</small></button>`).join('') + `</div>`;
@@ -74,7 +77,7 @@ function cardHtml(role, on) {
   const r = ROLE[role];
   return `<div class="cardwrap"><div class="flip ${on ? 'on' : ''}" id="flip">
     <div class="face back"><img src="img/luna-carta.webp" alt=""><div class="lab"><b>LUPUS</b><span>DELLA MANCAVE</span></div></div>
-    <div class="face front" style="background:${r.bg};border-color:${r.col}"><img src="${r.img}" alt=""><b>${r.name}</b><p>${esc(typeof r.desc === 'function' ? r.desc(st && st.rules ? st.rules.lateGuard : false) : r.desc)}${st && st.me && st.me.mates && st.me.mates.length ? '<br><b style="font-size:16px;color:' + r.col + '">L\'altro massone è ' + esc(st.me.mates.join(', ')) + '</b>' : ''}</p><small style="color:${r.col}">${r.team}</small></div>
+    <div class="face front" style="background:${r.bg};border-color:${r.col}"><img src="${r.img}" alt=""><b>${r.name}</b><p>${esc(typeof r.desc === 'function' ? r.desc(st && st.rules ? st.rules.lateGuard : false, st && st.rules ? st.rules.osteN || 1 : 1) : r.desc)}${st && st.me && st.me.mates && st.me.mates.length ? '<br><b style="font-size:16px;color:' + r.col + '">L\'altro massone è ' + esc(st.me.mates.join(', ')) + '</b>' : ''}</p><small style="color:${r.col}">${r.team}</small></div>
   </div></div>`;
 }
 function phaseTitle(s) { return s.phase.startsWith('n_') || s.phase === 'reveal' ? 'NOTTE ' + (s.night || 1) : s.phase === 'fine' ? 'FINE' : 'GIORNO ' + s.day; }
@@ -99,10 +102,15 @@ function render() {
   else if (ph === 'fine') {
     const win = s.end.winner === 'lupi', cri = s.end.winner === 'criceto';
     h = `${top('FINE', win ? 'VINCONO I LUPI' : cri ? 'VINCE IL CRICETO' : 'VINCE IL VILLAGGIO', win ? '#C8202A' : '#F2C14A', win ? '#fff' : '#1A1205')}<div class="center"><h2>${win ? 'I lupi hanno vinto' : cri ? 'Il criceto mannaro ha fregato tutti' : 'Il villaggio ha vinto'}</h2>
-      <div class="roles">${s.end.roles.map(r => `<div style="opacity:${r.alive ? 1 : .55}"><span>${esc(r.name)}</span><b style="color:${ROLE[r.role].col}">${ROLE[r.role].name}</b></div>`).join('')}</div></div>`;
+      <div class="roles">${s.end.roles.map(r => `<div style="opacity:${r.alive ? 1 : .55}"><span>${esc(r.name)}</span><b style="color:${ROLE[r.role].col}">${ROLE[r.role].name}</b></div>`).join('')}</div>${osteEnd(s.end.oste)}</div>`;
   }
   else if (s.gvote) h = voteScreen(s, s.gvote.options, s.gvote.mine, 'gvote', 'Fantasma, chi voti?', 'Sei morto, ma il tuo voto conta ancora. Non parlare!', 'VOTO DEI FANTASMI', '#5A6AA8', '#fff');
   else if (!m.alive && ph !== 'reveal') h = `${top(phaseTitle(s), 'SEI FUORI', '#555', '#fff')}<div class="center"><img src="img/casa-distrutta-dipinta.webp" style="height:150px" alt=""><h2>Sei fuori dal gioco</h2><p class="note">La tua casa è bruciata. ${s.rules && s.rules.ghostVote ? 'Da adesso non puoi più parlare. Però sei un fantasma: quando te lo dice il gufo, voti anche tu dal telefono, in silenzio.' : 'Da adesso non puoi più parlare né votare: goditi lo spettacolo, senza fare facce!'}</p></div>`;
+  else if (s.osteNew) { // hai ereditato la locanda: carta nuova, coperta come a inizio partita
+    showCard = false; showNotes = false;
+    h = `${top('CARTA NUOVA', 'SEGRETA')}<p class="note" style="text-align:center">${flipped ? 'Quando hai letto, premi <b>«Ho visto, nascondi»</b>.' : 'Il tuo ruolo è cambiato. Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml('oste', flipped)}
+      <div class="bottom"><button class="btn" id="osteSeen" ${flipped ? '' : 'disabled'}>Ho visto, nascondi</button></div>`;
+  }
   else if (ph === 'reveal') {
     h = `${top('LA TUA CARTA', 'SEGRETA')}<p class="note" style="text-align:center">${m.seen ? 'Puoi toccare la carta per rivederla.' : flipped ? 'Quando hai letto, premi <b>«Ho visto, nascondi»</b>.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml(m.role, flipped)}
       <div class="bottom"><button class="btn ${m.seen ? 'green' : ''}" id="seen" ${flipped && !m.seen ? '' : 'disabled'}>${m.seen ? '✓ Fatto, aspetta gli altri' : 'Ho visto, nascondi'}</button></div>`;
@@ -121,6 +129,13 @@ function render() {
     const v = s.mito;
     if (v.target) h = `${top(phaseTitle(s), 'MITOMANE', '#E07BD0', '#2A1838')}<div class="center"><img src="${ROLE[v.result].img}" style="height:170px" alt=""><p class="note">Hai imitato ${esc(v.targetName)}…</p><div class="result" style="background:rgba(224,123,208,.2);border:2px solid #E07BD0">Ora sei: ${ROLE[v.result].name}</div><p class="muted">${v.result === 'lupo' ? 'Dalla prossima notte ti svegli col branco.' : v.result === 'veggente' ? 'Ora hai anche tu il potere della veggente.' : 'Sei un semplice contadino.'} Rimetti la benda quando te lo dice il gufo.</p></div>`;
     else h = `${top(phaseTitle(s), 'MITOMANE', '#E07BD0', '#2A1838')}<h2>Chi vuoi imitare?</h2><p class="note">Se è un lupo diventi lupo, se è la veggente diventi veggente, altrimenti contadino.</p>${optList(v.options)}<div class="bottom"><button class="btn" id="mitoOk" ${sel ? '' : 'disabled'}>Imita</button></div>`;
+  }
+  else if (s.oste) {
+    const v = s.oste;
+    osel = osel.filter(id => v.options.some(o => o.id === id));
+    const nomi = osel.map(id => v.options.find(o => o.id === id).name), chi = nomi.length > 1 ? nomi.slice(0, -1).join(', ') + ' e ' + nomi[nomi.length - 1] : nomi[0];
+    if (v.done) h = `${top(phaseTitle(s), 'OSTE', '#6CCB8E', '#0B2417')}<div class="center"><img src="img/oste-dipinto.webp" style="height:190px" alt=""><h2>Offri da bere a ${esc(v.done)}</h2><p class="muted">Rimetti la benda quando te lo dice il gufo.</p></div>`;
+    else h = `${top(phaseTitle(s), 'OSTE', '#6CCB8E', '#0B2417')}<h2>A chi offri da bere?</h2><p class="note">Domattina il gufo dirà a tutti chi beve, ma non chi sei.${v.max > 1 ? ' Puoi scegliere <b>fino a ' + v.max + ' persone</b>.' : ''}${v.last ? ' Non puoi scegliere ' + esc(v.last) + ': ha' + (v.lastN > 1 ? 'nno' : '') + ' già bevuto ieri.' : ''}</p><div class="list">${v.options.map(o => `<button class="opt ${osel.includes(o.id) ? 'sel' : ''}" data-ost="${esc(o.id)}"><span class="dot">${esc(o.name[0] || '?')}</span><span class="nm">${esc(o.name)}</span><small>${osel.includes(o.id) ? '🍺' : ''}</small></button>`).join('')}</div><div class="bottom"><button class="btn green" id="osteOk" ${osel.length ? '' : 'disabled'}>${osel.length ? 'Offri a ' + esc(chi) : 'Scegli un nome'}</button></div>`;
   }
   else if (s.civetta) {
     const v = s.civetta;
@@ -181,7 +196,7 @@ function render() {
   }
   else h = `${top(phaseTitle(s), '')}<div class="center"><p class="note">Guarda la TV.</p></div>${cardLink()}`;
 
-  if (showNotes && (!ph.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.mito || s.wolf)) h += notesPanel(s); else if (!showCard) h += notesFab(s);
+  if (showNotes && (!ph.startsWith('n_') || s.seer || s.guard || s.medium || s.civetta || s.oste || s.mito || s.wolf)) h += notesPanel(s); else if (!showCard) h += notesFab(s);
   if (showCard && m.role && m.alive) h += `<div class="mycard" id="mycard"><p class="note" style="text-align:center;margin:4px 0">${peek ? 'Tocca di nuovo per coprirla.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml(m.role, peek)}<button class="btn ghost" id="hideCard" style="max-width:300px">Nascondi</button></div>`;
   // conserva il testo che stai scrivendo e lo scroll della chat
   const inp = $('msg'); if (inp) chatDraft = inp.value;
@@ -193,6 +208,11 @@ function render() {
   if (actId && $(actId)) { const n = $(actId); n.focus(); try { n.setSelectionRange(caret[0], caret[1]); } catch (e) {} }
   const vb2 = document.querySelector('.vbody'); if (vb2) vb2.scrollTop = vScroll;
 }
+// fine partita: chi ha offerto da bere, quante volte e a chi
+function osteEnd(o) {
+  if (!o) return '';
+  return `<h2 class="locT">La locanda</h2><div class="roles loc">${o.rows.map(r => `<div><span>${r.owl ? '🦉' : '🍺'} ${esc(r.who)}<small>${r.to.length ? 'a ' + esc(r.to.join(', ')) : 'non ha offerto a nessuno'}</small></span><b>${r.n}</b></div>`).join('')}</div>${o.top.length ? `<p class="note">${o.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(o.top.join(', '))}</b>, ${o.max} ${o.max === 1 ? 'sorso' : 'sorsi'}${o.top.length > 1 ? ' a testa' : ''}</p>` : ''}`;
+}
 function cardLink() { return st && st.me && st.me.alive && st.me.role ? `<div class="bottom"><button class="linkbtn" id="showCard">Rivedi la mia carta</button></div>` : ''; }
 function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
   if (mine) return `${top(phaseTitle(s), pill, col, fg)}<div class="center"><h2>Hai votato ${esc((opts.find(o => o.id === mine) || {}).name)}</h2><p class="note">Aspetta gli altri. Il gufo leggerà i voti uno alla volta.</p></div>`;
@@ -200,7 +220,7 @@ function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
 }
 function bind() {
   document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel; render(); });
-  const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { const seenOk = st.me && st.me.seen; if (flipped && !seenOk) return; flipped = !flipped; render(); };
+  const f = $('flip'); if (f && (st.phase === 'reveal' || st.osteNew)) f.onclick = () => { const seenOk = st.me && st.me.seen && !st.osteNew; if (flipped && !seenOk) return; flipped = !flipped; render(); };
   else if (f) f.onclick = () => { peek = !peek; render(); };
   const seen = $('seen'); if (seen) seen.onclick = () => { send({ t: 'seen' }); flipped = false; };
   document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => { wsel = b.dataset.wolf; render(); });
@@ -210,6 +230,9 @@ function bind() {
   const ch = $('chat'); if (ch) ch.scrollTop = ch.scrollHeight;
   const ok = $('ok'); if (ok) ok.onclick = () => { if (!sel) return; send({ t: st.seer ? 'seerPick' : 'guardPick', target: sel }); };
   const mo = $('mitoOk'); if (mo) mo.onclick = () => { if (sel) send({ t: 'mitoPick', target: sel }); };
+  const os = $('osteOk'); if (os) os.onclick = () => { if (osel.length) send({ t: 'ostePick', targets: osel }); };
+  document.querySelectorAll('[data-ost]').forEach(b => b.onclick = () => { const id = b.dataset.ost, mx = st.oste.max; osel = osel.includes(id) ? osel.filter(x => x !== id) : mx === 1 ? [id] : osel.length < mx ? [...osel, id] : osel; render(); });
+  const osn = $('osteSeen'); if (osn) osn.onclick = () => { send({ t: 'osteSeen' }); flipped = false; };
   const oo = $('owlOk'); if (oo) oo.onclick = () => { if (sel) send({ t: 'owlPick', target: sel }); };
   const mok = $('mok'); if (mok) mok.onclick = () => { mok.disabled = true; mok.classList.add('green'); mok.textContent = '✓ Fatto: rimetti la benda'; send({ t: 'mediumOk' }); };
   const done = $('done'); if (done) done.onclick = () => { send({ t: 'done' }); done.disabled = true; done.textContent = 'Fatto!'; };
@@ -232,7 +255,7 @@ function bind() {
 ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 // ogni tasto fa vedere subito che l'hai premuto: si schiaccia, vibra un attimo e, se manda una scelta, diventa verde con la spunta
-const SEND_BTNS = ['seen', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
+const SEND_BTNS = ['seen', 'osteSeen', 'osteOk', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
 // nuvoletta del taccuino: tocco = apre, trascini = la sposti dove vuoi (il telefono si ricorda il posto)
 const FAB = { active: false, pending: false, key: 'lupus-notes-fab-pos' };
 function fabPlace(nf, x, y) {
@@ -276,7 +299,7 @@ if (DEMO) {
     const d = e.data || {}; if (d.t !== 'demo') return;
     if (d.join) { me = null; st = null; render(); const nm = $('nm'); if (nm) nm.value = d.join; return; }
     me = { pid: d.state.me.id, name: d.state.me.name }; st = d.state;
-    sel = d.sel || null; wsel = d.wsel || null; flipped = !!d.flipped; chatDraft = d.draft || ''; showNotes = !!d.notes; showCard = false;
+    sel = d.sel || null; osel = d.osel || []; wsel = d.wsel || null; flipped = !!d.flipped; chatDraft = d.draft || ''; showNotes = !!d.notes; showCard = false;
     timerEnd = d.state.timerLeft == null ? null : Date.now() + d.state.timerLeft;
     render();
     document.querySelectorAll('button,input').forEach(b => b.style.pointerEvents = 'none');
