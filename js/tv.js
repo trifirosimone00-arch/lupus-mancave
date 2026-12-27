@@ -77,11 +77,10 @@ function act(pid, m) {
       const t = P(m.target); nd.mitoTarget = m.target; p.mitoDone = true;
       p.role = t.role === 'lupo' ? 'lupo' : t.role === 'veggente' ? 'veggente' : 'contadino'; nd.mitoResult = p.role; changed(); wake(); } break;
     case 'owlPick': if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta' && !nd.owlTarget && validTarget(m.target, x => x.id !== pid)) { nd.owlTarget = m.target; changed(); wake(); } break;
-    case 'ostePick': if (S.phase === 'n_oste' && p.alive && p.role === 'oste' && !p.osteNew && !nd.osteTargets && Array.isArray(m.targets)) {
+    case 'ostePick': if (S.phase === 'n_oste' && p.alive && p.role === 'oste' && !nd.osteTargets && Array.isArray(m.targets)) {
       const ok = ostePool(pid).map(x => x.id), t = [...new Set(m.targets)].filter(id => ok.includes(id)).slice(0, osteMax());
       if (t.length) { nd.osteTargets = t; nd.osteBy = pid; changed(); wake(); } } break;
     case 'bevuto': if (S.phase === 'alba' && (S.brinda || []).includes(pid) && !nd.bevuto[pid]) { nd.bevuto[pid] = true; changed(); wake(); } break;
-    case 'osteSeen': if (p.osteNew) { p.osteNew = false; changed(); } break;
     case 'seerPick': if (S.phase === 'n_veggente' && p.alive && p.role === 'veggente' && p.id === (roleAlive('veggente') || {}).id && !nd.seerTarget && validTarget(m.target, x => x.id !== pid)) { nd.seerTarget = m.target; nd.seerResult = P(m.target).role === 'lupo'; changed(); wake(); } break;
     case 'guardPick': if (S.phase === 'n_guardia' && p.alive && p.role === 'guardia' && !nd.guardTarget && validTarget(m.target, x => guardOk(x, pid))) { nd.guardTarget = m.target; changed(); wake(); } break;
     case 'mediumOk': if (S.phase === 'n_medium' && p.role === 'medium') { nd.mediumOk = true; wake(); } break;
@@ -186,7 +185,7 @@ function assignRoles() {
   const roles = rolePlan(n).roles;
   while (roles.length < n) roles.push('contadino');
   const sh = shuffle(roles);
-  S.players.forEach((p, i) => { p.role = sh[i]; p.alive = true; p.seen = !!p.bot; p.wasMito = p.role === 'mitomane'; p.mitoDone = false; p.osteNew = false; });
+  S.players.forEach((p, i) => { p.role = sh[i]; p.alive = true; p.seen = !!p.bot; p.wasMito = p.role === 'mitomane'; p.mitoDone = false; });
   S.oste = hasRole('oste') ? { keepers: [roleAlive('oste').id], log: [], last: [] } : null;
   S.hadMitomane = S.players.some(p => p.wasMito); S.owlPick = null;
   S.night = 0; S.day = 0; S.lastGuard = null; S.lastOut = null; S.winner = null; S.deadTonight = null;
@@ -205,8 +204,6 @@ PH.n_inizio = async fid => {
   S.night++; S.nd = { wolfPicks: {}, chat: [], seerTarget: null, seerResult: null, guardTarget: null, mediumOk: false };
   AUDIO.startMusic('notte'); AUDIO.sfx('gufo');
   await say('notte'); if (!live(fid)) return;
-  // con l'Oste in gioco, ogni notte dalla seconda guardano tutti il telefono: chi ha ereditato la locanda lo scopre senza farsi notare
-  if (S.oste && S.night > 1) { await say('osteTelefono'); if (!live(fid)) return; await sleep(6000); if (!live(fid)) return; }
   await sleep(2500); if (live(fid)) goto(next('n_inizio'));
 };
 
@@ -234,7 +231,7 @@ function next(ph) {
 async function roleStep(fid, role, key, sec, cond) {
   AUDIO.sfx('gufo');
   await say(key); if (!live(fid)) return false;
-  const actor = role === 'mitomane' ? S.players.find(p => p.alive && p.wasMito && !p.mitoDone) : role === 'oste' ? osteActor() : roleAlive(role);
+  const actor = role === 'mitomane' ? S.players.find(p => p.alive && p.wasMito && !p.mitoDone) : roleAlive(role);
   if (!actor) { await sleep(14000 + Math.random() * 6000); if (!live(fid)) return false; await say(key + 'Fine'); return live(fid); } // finto: tempo e frasi uguali, nessuno capisce che è morto
   botsRole(fid, role);
   await waitFor(sec, cond, { graceMs: ['veggente', 'medium', 'mitomane'].includes(role) ? 10000 : 4000 }); // qualche secondo per segnarsi tutto sul taccuino
@@ -256,19 +253,12 @@ PH.n_medium = async fid => { if (await roleStep(fid, 'medium', 'medium', 15, () 
 PH.n_oste = async fid => { if (await roleStep(fid, 'oste', 'oste', 20, () => !!S.nd.osteTargets)) stacco('alba'); };
 
 // ---------------- L'OSTE ----------------
-// chi tiene la locanda adesso (se ha appena ereditato e non ha ancora letto il telefono, stanotte ci pensa il gufo)
-const osteActor = () => alive().find(p => p.role === 'oste' && !p.osteNew);
+// quando l'Oste muore il ruolo non passa a nessuno: di nascosto offre il gufo, fino a fine partita
 const osteMax = () => Math.max(1, Math.min(4, S.settings.osteN || 1));
 // non a se stesso, né a chi ha già bevuto la notte prima (a meno che non resti proprio nessun altro)
 function ostePool(pid, from = alive()) {
   const o = from.filter(x => x.id !== pid), f = o.filter(x => !S.oste.last.includes(x.id));
   return f.length ? f : o;
-}
-// quando l'Oste muore, la locanda passa in segreto a un contadino vivo; se non ce ne sono più, di nascosto offre il gufo
-function passaOste() {
-  if (!S.oste || roleAlive('oste')) return;
-  const c = alive().filter(p => p.role === 'contadino'); if (!c.length) return;
-  const h = rnd(c); h.role = 'oste'; h.osteNew = !h.bot; S.oste.keepers.push(h.id); changed();
 }
 // il telefono di questo giocatore non risponde più (chiuso, spento o senza rete)
 function telSparito(id) {
@@ -332,7 +322,6 @@ PH.alba = async fid => {
   S.nd.chat = []; // la chat dei lupi si cancella all'alba
   if (!live(fid)) return;
   if (checkWin()) return;
-  passaOste();
   await sleep(1500); if (live(fid)) goto(S.settings.discussSec > 0 ? 'd_discussione' : 'd_turni');
 };
 
@@ -546,7 +535,6 @@ PH.d_ultima = async fid => {
   AUDIO.setMusicQuiet(false); AUDIO.sfx('fuoco');
   await say('addio', { nome: p.name }); if (!live(fid)) return;
   if (checkWin()) return;
-  passaOste();
   await sleep(1500); if (live(fid)) goto('n_inizio');
 };
 // chi può proteggere la guardia: se stessa e la stessa persona di ieri solo se gli interruttori lo permettono
@@ -600,7 +588,7 @@ function botsWolves(fid) {
   }, 1500);
 }
 function botsRole(fid, role) {
-  const p = role === 'mitomane' ? S.players.find(x => x.alive && x.wasMito && !x.mitoDone) : role === 'oste' ? osteActor() : roleAlive(role); if (!p || !p.bot) return;
+  const p = role === 'mitomane' ? S.players.find(x => x.alive && x.wasMito && !x.mitoDone) : roleAlive(role); if (!p || !p.bot) return;
   if (role === 'mitomane') return botLater(fid, 3000 + Math.random() * 4000, () => act(p.id, { t: 'mitoPick', target: rnd(alive().filter(x => x.id !== p.id)).id }));
   botLater(fid, 3000 + Math.random() * 4000, () => {
     if (role === 'veggente') { const o = alive().filter(x => x.id !== p.id); act(p.id, { t: 'seerPick', target: rnd(o).id }); }
@@ -652,8 +640,7 @@ function viewFor(p) {
   if (S.phase === 'n_mitomane' && p.alive && p.wasMito && (!p.mitoDone || nd.mitoTarget)) v.mito = { options: al.filter(x => x.id !== p.id), target: nd.mitoTarget, targetName: nd.mitoTarget ? name(nd.mitoTarget) : null, result: nd.mitoResult || null };
   if (S.phase === 'n_civetta' && p.alive && p.role === 'civetta') v.civetta = { options: al.filter(x => x.id !== p.id), target: nd.owlTarget, targetName: nd.owlTarget ? name(nd.owlTarget) : null };
   if (S.phase === 'alba' && (S.brinda || []).includes(p.id)) v.beve = { done: !!(nd.bevuto && nd.bevuto[p.id]), ultimo: !p.alive };
-  if (p.osteNew && p.alive) v.osteNew = true;
-  if (S.phase === 'n_oste' && p.alive && p.role === 'oste' && !p.osteNew) {
+  if (S.phase === 'n_oste' && p.alive && p.role === 'oste') {
     const pool = ostePool(p.id).map(x => x.id), no = S.oste.last.filter(id => P(id).alive && id !== p.id && !pool.includes(id));
     v.oste = { options: al.filter(x => pool.includes(x.id)), max: Math.min(osteMax(), pool.length), done: nd.osteTargets ? listNames(nd.osteTargets) : null, last: no.length ? listNames(no) : null, lastN: no.length };
   }
@@ -1037,8 +1024,8 @@ function rulesSlides() {
       text: ['La <b>seconda notte</b> sceglie una persona sul telefono.', 'Se è un lupo diventa lupo, se è la veggente diventa veggente.', 'Altrimenti diventa un semplice contadino.'],
       say: 'Il mitomane, la seconda notte, sceglie una persona da imitare. Se è un lupo diventa lupo, se è la veggente diventa veggente, altrimenti diventa un semplice contadino.' },
     { title: 'Oste', night: true, imgs: ['oste'], phone: ph('n_oste', { me: { role: 'oste' }, oste: { options: opts([1, 2, 3, 4, 5, 6, 7]), max: st.osteN || 1, done: null, last: null } }, { osel: ['demo2'] }),
-      text: ['Gioca <b>col villaggio</b>. Ogni notte, dalla prima, sceglie a chi <b>offrire da bere</b>' + ((st.osteN || 1) > 1 ? ', fino a ' + st.osteN + ' persone.' : '.'), 'Non può scegliere se stesso, né chi ha già bevuto la notte prima.', 'La mattina dico chi beve: un sorso, anche d\'acqua. Poi sul telefono preme <b>«Ho bevuto»</b> e si va avanti.', 'Se l\'Oste muore, la locanda passa <b>in segreto a un contadino</b>: lo scopre sul telefono.'],
-      say: 'L\'Oste gioca col villaggio. Ogni notte sceglie sul telefono a chi offrire da bere, e la mattina io vi dico chi beve: un sorso di quello che avete nel bicchiere, va bene anche l\'acqua. Chi ha bevuto preme il tasto sul telefono, e si va avanti. Se l\'Oste muore, la locanda passa in segreto a un contadino, che lo scopre sul telefono.' },
+      text: ['Gioca <b>col villaggio</b>. Ogni notte, dalla prima, sceglie a chi <b>offrire da bere</b>' + ((st.osteN || 1) > 1 ? ', fino a ' + st.osteN + ' persone.' : '.'), 'Non può scegliere se stesso, né chi ha già bevuto la notte prima.', 'La mattina dico chi beve: un sorso, anche d\'acqua. Poi sul telefono preme <b>«Ho bevuto»</b> e si va avanti.', 'Se l\'Oste muore si beve lo stesso: al posto suo <b>offro io</b>, senza dirvelo.'],
+      say: 'L\'Oste gioca col villaggio. Ogni notte sceglie sul telefono a chi offrire da bere, e la mattina io vi dico chi beve: un sorso di quello che avete nel bicchiere, va bene anche l\'acqua. Chi ha bevuto preme il tasto sul telefono, e si va avanti. E se l\'Oste muore, si beve lo stesso: al posto suo offro io, senza dirvelo.' },
     { title: 'Civetta', night: true, imgs: ['civetta'], phone: card('civetta'),
       text: ['Ogni notte, dalla prima, indica una persona sul telefono.', 'Il giorno dopo quella persona va <b>per forza al faccia a faccia</b>, oltre ai più votati.'],
       say: 'La civetta, ogni notte, indica una persona sul telefono. Il giorno dopo quella persona va per forza al faccia a faccia, insieme ai più votati. Questo è tutto, miei cari. Buona partita!' }

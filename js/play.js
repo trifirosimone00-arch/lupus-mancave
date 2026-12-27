@@ -55,7 +55,6 @@ function onMsg(m) {
     if (m.phase !== lastPhase) { sel = null; wsel = null; osel = []; lastPhase = m.phase; showNotes = false; if (navigator.vibrate && actsNow(m)) navigator.vibrate(200); }
     if (m.game && (!st || st.game !== m.game)) Object.keys(localStorage).filter(k => k.startsWith(KEY + '-taccuino') && k !== KEY + '-taccuino-' + m.game).forEach(k => localStorage.removeItem(k));
     if (m.beve && !m.beve.done && !(st && st.beve) && navigator.vibrate) navigator.vibrate([200, 100, 200]);
-    if (m.osteNew && !(st && st.osteNew)) flipped = false; // la carta nuova arriva sempre coperta
     st = m; timerEnd = m.timerLeft == null ? null : Date.now() + m.timerLeft;
     $('pauseP').classList.toggle('hidden', !m.paused);
     render();
@@ -112,11 +111,6 @@ function render() {
       <div class="bottom">${s.beve.done ? '<button class="btn big green" disabled>✓ Ho bevuto</button>' : '<button class="btn big" id="bevuto">Ho bevuto</button>'}</div>`;
   }
   else if (!m.alive && ph !== 'reveal') h = `${top(phaseTitle(s), 'SEI FUORI', '#555', '#fff')}<div class="center"><img src="img/casa-distrutta-dipinta.webp" style="height:150px" alt=""><h2>Sei fuori dal gioco</h2><p class="note">La tua casa è bruciata. ${s.rules && s.rules.ghostVote ? 'Da adesso non puoi più parlare. Però sei un fantasma: quando te lo dice il gufo, voti anche tu dal telefono, in silenzio.' : 'Da adesso non puoi più parlare né votare: goditi lo spettacolo, senza fare facce!'}</p></div>`;
-  else if (s.osteNew) { // hai ereditato la locanda: carta nuova, coperta come a inizio partita
-    showCard = false; showNotes = false;
-    h = `${top('CARTA NUOVA', 'SEGRETA')}<p class="note" style="text-align:center">${flipped ? 'Quando hai letto, premi <b>«Ho visto, nascondi»</b>.' : 'Il tuo ruolo è cambiato. Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml('oste', flipped)}
-      <div class="bottom"><button class="btn" id="osteSeen" ${flipped ? '' : 'disabled'}>Ho visto, nascondi</button></div>`;
-  }
   else if (ph === 'reveal') {
     h = `${top('LA TUA CARTA', 'SEGRETA')}<p class="note" style="text-align:center">${m.seen ? 'Puoi toccare la carta per rivederla.' : flipped ? 'Quando hai letto, premi <b>«Ho visto, nascondi»</b>.' : 'Tocca la carta per girarla, senza farti vedere.'}</p>${cardHtml(m.role, flipped)}
       <div class="bottom"><button class="btn ${m.seen ? 'green' : ''}" id="seen" ${flipped && !m.seen ? '' : 'disabled'}>${m.seen ? '✓ Fatto, aspetta gli altri' : 'Ho visto, nascondi'}</button></div>`;
@@ -227,7 +221,7 @@ function voteScreen(s, opts, mine, kind, q, note, pill, col, fg) {
 }
 function bind() {
   document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel; render(); });
-  const f = $('flip'); if (f && (st.phase === 'reveal' || st.osteNew)) f.onclick = () => { const seenOk = st.me && st.me.seen && !st.osteNew; if (flipped && !seenOk) return; flipped = !flipped; render(); };
+  const f = $('flip'); if (f && st.phase === 'reveal') f.onclick = () => { const seenOk = st.me && st.me.seen; if (flipped && !seenOk) return; flipped = !flipped; render(); };
   else if (f) f.onclick = () => { peek = !peek; render(); };
   const seen = $('seen'); if (seen) seen.onclick = () => { send({ t: 'seen' }); flipped = false; };
   document.querySelectorAll('[data-wolf]').forEach(b => b.onclick = () => { wsel = b.dataset.wolf; render(); });
@@ -240,7 +234,6 @@ function bind() {
   const os = $('osteOk'); if (os) os.onclick = () => { if (osel.length) send({ t: 'ostePick', targets: osel }); };
   document.querySelectorAll('[data-ost]').forEach(b => b.onclick = () => { const id = b.dataset.ost, mx = st.oste.max; osel = osel.includes(id) ? osel.filter(x => x !== id) : mx === 1 ? [id] : osel.length < mx ? [...osel, id] : osel; render(); });
   const bv = $('bevuto'); if (bv) bv.onclick = () => send({ t: 'bevuto' });
-  const osn = $('osteSeen'); if (osn) osn.onclick = () => { send({ t: 'osteSeen' }); flipped = false; };
   const oo = $('owlOk'); if (oo) oo.onclick = () => { if (sel) send({ t: 'owlPick', target: sel }); };
   const mok = $('mok'); if (mok) mok.onclick = () => { mok.disabled = true; mok.classList.add('green'); mok.textContent = '✓ Fatto: rimetti la benda'; send({ t: 'mediumOk' }); };
   const done = $('done'); if (done) done.onclick = () => { send({ t: 'done' }); done.disabled = true; done.textContent = 'Fatto!'; };
@@ -263,7 +256,7 @@ function bind() {
 ['gesturestart', 'gesturechange'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 // ogni tasto fa vedere subito che l'hai premuto: si schiaccia, vibra un attimo e, se manda una scelta, diventa verde con la spunta
-const SEND_BTNS = ['seen', 'bevuto', 'osteSeen', 'osteOk', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
+const SEND_BTNS = ['seen', 'bevuto', 'osteOk', 'wolfOk', 'ok', 'mitoOk', 'owlOk', 'done', 'voteB', 'bringB', 'alone', 'susOk', 'candY', 'candN', 'wdone', 'safeOk'];
 // nuvoletta del taccuino: tocco = apre, trascini = la sposti dove vuoi (il telefono si ricorda il posto)
 const FAB = { active: false, pending: false, key: 'lupus-notes-fab-pos' };
 function fabPlace(nf, x, y) {

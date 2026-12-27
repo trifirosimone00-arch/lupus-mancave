@@ -94,7 +94,6 @@ window.LINES = {
   osteOffre: ["Stanotte l'Oste ha offerto da bere a {nome}. {nome}, alla salute!"],
   osteOffreTanti: ["Stanotte l'Oste ha offerto da bere a {lista}. Alla salute!"],
   osteUltimo: ["Stanotte l'Oste aveva offerto da bere proprio a {nome}. Un ultimo sorso, {nome}, e poi silenzio."],
-  osteTelefono: ["Prima di mettere la benda, date tutti un'occhiata al telefono."],
   osteBevutoUno: ["E il più bevuto della serata è {lista}!"],
   osteBevutoTanti: ["E i più bevuti della serata sono {lista}!"],
   vinceCriceto: ["Sorpresa! Il criceto mannaro è ancora vivo: vince lui, e tutti gli altri perdono!"],
