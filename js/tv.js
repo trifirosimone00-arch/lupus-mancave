@@ -8,7 +8,7 @@ const IMG = { oste: 'img/oste-dipinto.webp', indemoniato: 'img/indemoniato-dipin
 const ROLE_NAME = { oste: 'OSTE', indemoniato: 'INDEMONIATO', massone: 'MASSONE', criceto: 'CRICETO MANNARO', mitomane: 'MITOMANE', civetta: 'CIVETTA', lupo: 'LUPO', veggente: 'VEGGENTE', guardia: 'GUARDIA', medium: 'MEDIUM', contadino: 'CONTADINO' };
 const ROLE_COL = { oste: ['#123524', '#6CCB8E'], indemoniato: ['#2E0F12', '#C8202A'], massone: ['#2B2414', '#D9B45B'], criceto: ['#3A2810', '#F29A3A'], mitomane: ['#2A1838', '#E07BD0'], civetta: ['#14263A', '#9FC9F0'], lupo: ['#3A1414', '#E2552B'], veggente: ['#2A1B4A', '#B58CFF'], guardia: ['#13284A', '#5EA2FF'], medium: ['#0F3335', '#4FD1C5'], contadino: ['#3A2A12', '#E0B455'] };
 const BOT_NAMES = ['Bruno', 'Carla', 'Dario', 'Elisa', 'Franco', 'Greta', 'Ivo', 'Lina', 'Mauro', 'Nina', 'Otto', 'Paola', 'Rino', 'Tea', 'Ugo'];
-const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, optOste: false, osteN: 1, v: 2, lateGuard: false, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
+const DEFAULTS = { optIndemoniato: false, optMassoni: false, optCriceto: false, optMitomane: false, optCivetta: false, optOste: false, osteN: 1, osteSame: false, v: 2, lateGuard: false, ghostVote: true, rolesManual: false, mWolves: 2, mSeer: true, mGuard: true, mMedium: true, gapSec: 3, turnSec: 30, discussSec: 180, faceSec: 90, chatSec: 90, voteSec: 30, lastSec: 15, bringSec: 15, test: false, bots: 7 };
 const SAVE_KEY = 'lupus-mancave-host-v1';
 
 // ---------------- STATO ----------------
@@ -254,10 +254,10 @@ PH.n_oste = async fid => { if (await roleStep(fid, 'oste', 'oste', 20, () => !!S
 
 // ---------------- L'OSTE ----------------
 // quando l'Oste muore il ruolo non passa a nessuno: di nascosto offre il gufo, fino a fine partita
-const osteMax = () => Math.max(1, Math.min(4, S.settings.osteN || 1));
-// non a se stesso, né a chi ha già bevuto la notte prima (a meno che non resti proprio nessun altro)
+const osteMax = () => Math.max(1, Math.min(15, S.settings.osteN || 1));
+// non a se stesso, né a chi ha già bevuto la notte prima (a meno che non resti proprio nessun altro, o che l'interruttore lo permetta)
 function ostePool(pid, from = alive()) {
-  const o = from.filter(x => x.id !== pid), f = o.filter(x => !S.oste.last.includes(x.id));
+  const o = from.filter(x => x.id !== pid), f = S.settings.osteSame ? o : o.filter(x => !S.oste.last.includes(x.id));
   return f.length ? f : o;
 }
 // il telefono di questo giocatore non risponde più (chiuso, spento o senza rete)
@@ -289,7 +289,9 @@ async function bevuta(fid) {
 // tabella di fine partita: chi offriva, quante volte e a chi
 function osteTable() {
   if (!S.oste) return null;
-  const row = (who, by) => { const l = S.oste.log.filter(x => x.by === by); return { who, owl: by === 'gufo', n: l.length, to: l.map(x => name(x.to)) }; };
+  // ogni nome una volta sola, con quante volte ha bevuto: «Marco ×2»
+  const conta = a => [...new Set(a)].map(n => { const k = a.filter(x => x === n).length; return n + (k > 1 ? ' ×' + k : ''); });
+  const row = (who, by) => { const l = S.oste.log.filter(x => x.by === by); return { who, owl: by === 'gufo', n: l.length, to: conta(l.map(x => name(x.to))) }; };
   const rows = S.oste.keepers.map(id => row(name(id), id));
   const g = row('Il gufo', 'gufo'); if (g.n) rows.push(g);
   const c = {}; S.oste.log.forEach(x => c[x.to] = (c[x.to] || 0) + 1);
@@ -628,7 +630,7 @@ function botsBring(fid) {
 // ---------------- VISTA PER OGNI TELEFONO ----------------
 function viewFor(p) {
   const al = alive().map(x => ({ id: x.id, name: x.name, bot: !!x.bot }));
-  const v = { t: 'state', game: S.gameId || '', rules: { lateGuard: S.settings.lateGuard ?? false, ghostVote: S.settings.ghostVote ?? true, osteN: osteMax() }, phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
+  const v = { t: 'state', game: S.gameId || '', rules: { lateGuard: S.settings.lateGuard ?? false, ghostVote: S.settings.ghostVote ?? true, osteN: osteMax(), osteSame: !!S.settings.osteSame }, phase: S.phase, room: S.room, me: { id: p.id, name: p.name, alive: p.alive, role: p.alive || S.phase === 'fine' ? p.role : null, seen: !!p.seen },
     players: S.players.map(x => ({ id: x.id, name: x.name, alive: x.alive })), timerLeft: S.timer ? Math.max(0, S.timer.left) : null, paused, night: S.night, day: S.day, owl: S.owl };
   const nd = S.nd, dd = S.dd;
   if (S.phase === 'lobby') v.lobby = { names: S.players.map(x => x.name) };
@@ -913,7 +915,7 @@ function renderCenter() {
     const top = rows === 1 ? 290 : rows === 2 ? 225 : 200;
     h = `<div class="endTitle" style="top:${rows === 1 ? 150 : 110}px;color:${S.winner === 'lupi' ? '#FF5A5A' : '#FFD66B'}">${S.winner === 'lupi' ? 'VINCONO I LUPI' : S.winner === 'criceto' ? 'VINCE IL CRICETO MANNARO' : 'VINCE IL VILLAGGIO'}</div><div class="cards${ot ? ' conOste' : ''}" style="top:${top}px;grid-template-columns:repeat(${cols},${cw}px)">` +
       S.players.map(p => `<div class="card" style="width:${cw}px;height:${ch}px;background:${ROLE_COL[p.role][0]};border-color:${ROLE_COL[p.role][1]};opacity:${p.alive ? 1 : .55}"><img src="${IMG[p.role]}" style="height:${ih}px" alt=""><b style="font-size:${cw < 100 ? 11 : 13}px">${ROLE_NAME[p.role]}</b><span>${esc(p.name)}</span></div>`).join('') + `</div>`;
-    if (ot) h += `<div class="osteTab${ot.rows.length > 4 ? ' tanti' : ''}" style="top:${top}px"><h3><img src="${IMG.oste}" alt="">La locanda</h3><table><tr><th>Chi offriva</th><th>Quante</th><th>A chi</th></tr>${ot.rows.map(r => `<tr class="${r.owl ? 'gufo' : ''}"><td>${r.owl ? '🦉' : '<img class="mug" src="img/boccale-oste.webp" alt="">'} ${esc(r.who)}</td><td>${r.n}</td><td>${esc(r.to.join(', ')) || '–'}</td></tr>`).join('')}</table>${ot.top.length ? `<p>${ot.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(ot.top.join(', '))}</b><br>${ot.max} ${ot.max === 1 ? 'sorso' : 'sorsi'}${ot.top.length > 1 ? ' a testa' : ''}</p>` : ''}</div>`;
+    if (ot) h += `<div class="osteTab${ot.rows.length > 4 || ot.rows.reduce((k, r) => k + r.to.join(', ').length, 0) > 110 ? ' tanti' : ''}" style="top:${top}px"><h3><img src="${IMG.oste}" alt="">La locanda</h3><table><tr><th>Chi offriva</th><th>Quante</th><th>A chi</th></tr>${ot.rows.map(r => `<tr class="${r.owl ? 'gufo' : ''}"><td>${r.owl ? '🦉' : '<img class="mug" src="img/boccale-oste.webp" alt="">'} ${esc(r.who)}</td><td>${r.n}</td><td>${esc(r.to.join(', ')) || '–'}</td></tr>`).join('')}</table>${ot.top.length ? `<p>${ot.top.length > 1 ? 'I più bevuti' : 'Il più bevuto'}: <b>${esc(ot.top.join(', '))}</b><br>${ot.max} ${ot.max === 1 ? 'sorso' : 'sorsi'}${ot.top.length > 1 ? ' a testa' : ''}</p>` : ''}</div>`;
   }
   if ($('center').dataset.k !== key) {
     $('center').innerHTML = h; $('center').dataset.k = key;
@@ -946,7 +948,7 @@ function rulesSlides() {
   const lg = st.lateGuard ?? false, gv = st.ghostVote ?? true;
   const pl = DEMO.map((n, i) => ({ id: 'demo' + i, name: n, alive: true }));
   const opts = ids => ids.map(i => ({ id: 'demo' + i, name: DEMO[i] }));
-  const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg, osteN: st.osteN || 1 }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
+  const ph = (phase, over = {}, extra = {}) => ({ state: { t: 'state', phase, rules: { lateGuard: lg, osteN: st.osteN || 1, osteSame: !!st.osteSame }, room: 'DEMO', night: 1, day: 1, owl: '', timerLeft: null, players: pl,
     ...over, me: { id: 'demo0', name: 'Marco', alive: true, role: 'contadino', seen: false, ...(over.me || {}) } }, ...extra });
   const card = (role, more = {}) => ph('reveal', { me: { role, ...more } }, { flipped: true });
   const sl = [
@@ -1024,7 +1026,7 @@ function rulesSlides() {
       text: ['La <b>seconda notte</b> sceglie una persona sul telefono.', 'Se è un lupo diventa lupo, se è la veggente diventa veggente.', 'Altrimenti diventa un semplice contadino.'],
       say: 'Il mitomane, la seconda notte, sceglie una persona da imitare. Se è un lupo diventa lupo, se è la veggente diventa veggente, altrimenti diventa un semplice contadino.' },
     { title: 'Oste', night: true, imgs: ['oste'], phone: ph('n_oste', { me: { role: 'oste' }, oste: { options: opts([1, 2, 3, 4, 5, 6, 7]), max: st.osteN || 1, done: null, last: null } }, { osel: ['demo2'] }),
-      text: ['Gioca <b>col villaggio</b>. Ogni notte, dalla prima, sceglie a chi <b>offrire da bere</b>' + ((st.osteN || 1) > 1 ? ', fino a ' + st.osteN + ' persone.' : '.'), 'Non può scegliere se stesso, né chi ha già bevuto la notte prima.', 'La mattina dico chi beve: un sorso, anche d\'acqua. Poi sul telefono preme <b>«Ho bevuto»</b> e si va avanti.', 'Se l\'Oste muore si beve lo stesso: al posto suo <b>offro io</b>, senza dirvelo.'],
+      text: ['Gioca <b>col villaggio</b>. Ogni notte, dalla prima, sceglie a chi <b>offrire da bere</b>' + ((st.osteN || 1) > 1 ? ', fino a ' + st.osteN + ' persone.' : '.'), st.osteSame ? 'Non può scegliere se stesso, ma può far bere la stessa persona anche due notti di fila.' : 'Non può scegliere se stesso, né chi ha già bevuto la notte prima.', 'La mattina dico chi beve: un sorso, anche d\'acqua. Poi sul telefono preme <b>«Ho bevuto»</b> e si va avanti.', 'Se l\'Oste muore si beve lo stesso: al posto suo <b>offro io</b>, senza dirvelo.'],
       say: 'L\'Oste gioca col villaggio. Ogni notte sceglie sul telefono a chi offrire da bere, e la mattina io vi dico chi beve: un sorso di quello che avete nel bicchiere, va bene anche l\'acqua. Chi ha bevuto preme il tasto sul telefono, e si va avanti. E se l\'Oste muore, si beve lo stesso: al posto suo offro io, senza dirvelo.' },
     { title: 'Civetta', night: true, imgs: ['civetta'], phone: card('civetta'),
       text: ['Ogni notte, dalla prima, indica una persona sul telefono.', 'Il giorno dopo quella persona va <b>per forza al faccia a faccia</b>, oltre ai più votati.'],
@@ -1105,21 +1107,21 @@ $('bPause').onclick = togglePause; $('bSkip').onclick = skip; $('bMute').onclick
 $('bNew').onclick = () => { if (confirmNew()) newGame(); };
 function confirmNew() { return S.phase === 'fine' || window.confirm('Vuoi interrompere questa partita e tornare alla stanza?'); }
 $('bSettings').onclick = () => {
-  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? false; $('sGuardSelf').checked = !!s.guardSelf; $('sNightVol').value = Math.round(AUDIO.getNightVol() * 100); $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('oOste').checked = !!s.optOste; $('sOsteN').value = s.osteN || 1; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
+  const s = S.settings; $('sTurn').value = s.turnSec; $('sDiscuss').value = s.discussSec; $('sFace').value = s.faceSec; $('sChat').value = s.chatSec; $('sVote').value = s.voteSec; $('sLast').value = s.lastSec; $('sRolesManual').checked = !!s.rolesManual; $('sGhost').checked = s.ghostVote ?? true; $('sLateGuard').checked = s.lateGuard ?? false; $('sGuardSelf').checked = !!s.guardSelf; $('sNightVol').value = Math.round(AUDIO.getNightVol() * 100); $('sGuardSame').checked = !!s.guardSame; $('oIndemoniato').checked = !!s.optIndemoniato; $('oMassoni').checked = !!s.optMassoni; $('oCivetta').checked = !!s.optCivetta; $('oMitomane').checked = !!s.optMitomane; $('oCriceto').checked = !!s.optCriceto; $('oOste').checked = !!s.optOste; $('sOsteN').value = s.osteN || 1; $('sOsteSame').checked = !!s.osteSame; $('sMWolves').value = s.mWolves; $('sMSeer').checked = s.mSeer; $('sMGuard').checked = s.mGuard; $('sMMedium').checked = s.mMedium; rolesUi(); $('sElKey').value = AUDIO.voiceSettings.key; $('sElWorker').value = AUDIO.voiceSettings.worker; $('sElVoice').value = AUDIO.voiceSettings.voice; $('sElMsg').textContent = ''; $('sGap').value = s.gapSec ?? 3; $('sTest').checked = s.test; $('sBots').value = s.bots;
   $('settings').classList.remove('hidden');
 };
 $('sSave').onclick = () => {
   const n = (id, a, b, d) => { const v = parseInt($(id).value, 10); return isNaN(v) ? d : Math.max(a, Math.min(b, v)); };
   const s = S.settings;
   s.turnSec = n('sTurn', 10, 180, 30); s.discussSec = n('sDiscuss', 0, 900, 180); s.faceSec = n('sFace', 20, 600, 90); s.chatSec = n('sChat', 20, 300, 90); s.voteSec = n('sVote', 10, 120, 30); s.lastSec = n('sLast', 5, 60, 15); s.gapSec = n('sGap', 0, 30, 3);
-  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.guardSelf = $('sGuardSelf').checked; s.guardSame = $('sGuardSame').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.optOste = $('oOste').checked; s.osteN = n('sOsteN', 1, 4, 1); s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
+  if (S.phase === 'lobby') { s.test = $('sTest').checked; s.bots = n('sBots', 1, 15, 7); s.rolesManual = $('sRolesManual').checked; s.ghostVote = $('sGhost').checked; s.lateGuard = $('sLateGuard').checked; s.guardSelf = $('sGuardSelf').checked; s.guardSame = $('sGuardSame').checked; s.optIndemoniato = $('oIndemoniato').checked; s.optMassoni = $('oMassoni').checked; s.optCivetta = $('oCivetta').checked; s.optMitomane = $('oMitomane').checked; s.optCriceto = $('oCriceto').checked; s.optOste = $('oOste').checked; s.osteN = n('sOsteN', 1, 15, 1); s.osteSame = $('sOsteSame').checked; s.mWolves = n('sMWolves', 1, 5, 2); s.mSeer = $('sMSeer').checked; s.mGuard = $('sMGuard').checked; s.mMedium = $('sMMedium').checked; }
   AUDIO.voiceSettings.set($('sElKey').value.trim(), $('sElVoice').value.trim()); AUDIO.voiceSettings.setWorker($('sElWorker').value.trim()); AUDIO.voiceSettings.failed = false;
   $('settings').classList.add('hidden'); changed();
 };
 function rolesUi() {
   const lobby = S.phase === 'lobby';
   ['sGuardSelf', 'sGuardSame', 'sRolesManual', 'sMWolves', 'sMSeer', 'sMGuard', 'sMMedium', 'sGhost', 'sLateGuard', 'oIndemoniato', 'oMassoni', 'oCivetta', 'oMitomane', 'oCriceto', 'oOste'].forEach(id => $(id).disabled = !lobby);
-  $('sOsteN').disabled = !lobby || !$('oOste').checked;
+  $('sOsteN').disabled = $('sOsteSame').disabled = !lobby || !$('oOste').checked;
   $('sRolesBox').classList.toggle('off', !$('sRolesManual').checked);
   const n = S.players.filter(p => !p.bot).length + ($('sTest').checked ? (parseInt($('sBots').value, 10) || 0) : 0);
   const st = { optIndemoniato: $('oIndemoniato').checked, optMassoni: $('oMassoni').checked, optCivetta: $('oCivetta').checked, optMitomane: $('oMitomane').checked, optCriceto: $('oCriceto').checked, optOste: $('oOste').checked, rolesManual: $('sRolesManual').checked, mWolves: parseInt($('sMWolves').value, 10) || 1, mSeer: $('sMSeer').checked, mGuard: $('sMGuard').checked, mMedium: $('sMMedium').checked };
